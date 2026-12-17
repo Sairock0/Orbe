@@ -1,0 +1,122 @@
+package app.orbe.net
+
+import org.json.JSONObject
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.util.concurrent.LinkedBlockingQueue
+import javax.net.ssl.SSLSocket
+import kotlin.concurrent.thread
+
+/** Un monitor del PC. */
+data class Screen(val id: String, val name: String, val primary: Boolean, val tv: Boolean)
+
+/** El PC rechazó la entrada. [why]: "token", "unknown" o "version". */
+class Denied(val why: String) : IOException()
+
+/** Conexión abierta con un PC. */
+class Session(private val socket: SSLSocket, network: LocalNetwork, hello: (JSONObject) -> Unit, first: JSONObject) {
+    private val input = DataInputStream(socket.inputStream.buffered())
+    private val output = DataOutputStream(socket.outputStream)
+    private val outbox = LinkedBlockingQueue<JSONObject>(512)
+    private val pings = HashMap<Int, Long>()
+    private var lastUdpSeen = 0L
+    private var sentAtLastPong = 0L
+    val pointer: PointerStream
+
+    init {
+        write(first)
+        val reply = read()
+        when (reply.optString("t")) {
+            "hello" -> hello(reply)
+            "denied" -> throw Denied(reply.optString("why"))
+            else -> throw IOException("Respuesta inesperada")
+        }
+        val udp = reply.getJSONObject("udp")
+        val packet = PointerPacket(udp.getString("key").unbase64(), udp.getString("sid").toULong(16).toLong())
+        pointer = PointerStream(network.datagramSocket(), socket.inetAddress, socket.port, packet) { send(it) }
+    }
+
+    fun send(message: JSONObject) {
+        outbox.offer(message)
+    }
+
+    /** Lee hasta que la conexión se corta. Lanza IOException al terminar. */
+    fun run(onMessage: (JSONObject) -> Unit, onLatency: (Int) -> Unit) {
+        socket.soTimeout = 7000
+        val writer = thread(name = "Orbe envío", isDaemon = true) {
+            try {
+                while (true) write(outbox.take())
+            } catch (_: IOException) {
+                socket.closeQuietly()
+            } catch (_: InterruptedException) {
+            }
+        }
+        val pinger = thread(name = "Orbe pulso", isDaemon = true) {
+            try {
+                var n = 0
+                while (true) {
+                    synchronized(pings) { pings[++n] = System.nanoTime() }
+                    send(JSONObject().put("t", "ping").put("n", n))
+                    Thread.sleep(if (n < 4) 300 else 2000)
+                }
+            } catch (_: InterruptedException) {
+            }
+        }
+        try {
+            while (true) {
+                val m = read()
+                when (m.optString("t")) {
+                    "pong" -> {
+                        synchronized(pings) { pings.remove(m.getInt("n")) }?.let { onLatency(((System.nanoTime() - it) / 1_000_000).toInt()) }
+                        checkUdp(m.optLong("u"))
+                    }
+                    "udpok" -> pointer.udpWorks = true
+                    else -> onMessage(m)
+                }
+            }
+        } finally {
+            writer.interrupt()
+            pinger.interrupt()
+            close()
+        }
+    }
+
+    // Si mandamos movimiento por UDP y el PC no ve nada nuevo, se vuelve a la conexión principal.
+    private fun checkUdp(seen: Long) {
+        if (seen > lastUdpSeen) pointer.udpWorks = true
+        else if (sentAtLastPong > seen) pointer.udpWorks = false
+        lastUdpSeen = seen
+        sentAtLastPong = pointer.lastSent
+    }
+
+    fun close() {
+        pointer.close()
+        socket.closeQuietly()
+    }
+
+    private fun write(message: JSONObject) {
+        val body = message.toString().toByteArray()
+        val frame = java.nio.ByteBuffer.allocate(5 + body.size).putInt(body.size + 1).put(1).put(body).array()
+        output.write(frame)
+        output.flush()
+    }
+
+    private fun read(): JSONObject {
+        while (true) {
+            val length = input.readInt() - 1
+            if (length !in 0..MAX_FRAME) throw IOException("Mensaje demasiado grande")
+            val type = input.readByte()
+            val body = ByteArray(length).also(input::readFully)
+            if (type == 1.toByte()) return JSONObject(String(body))
+        }
+    }
+
+    private fun SSLSocket.closeQuietly() {
+        runCatching { close() }
+    }
+
+    private companion object {
+        const val MAX_FRAME = 1 shl 20
+    }
+}

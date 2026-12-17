@@ -1,0 +1,18 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+# Android
+movil/.gradle/
+movil/.kotlin/
+movil/**/build/
+movil/local.properties
+movil/.idea/
+*.iml
+# Firma y secretos: nunca se publican
+*.jks
+*.keystore
+firma.properties
+# Archivos generados
+/salida/

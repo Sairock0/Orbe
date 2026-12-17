@@ -1,0 +1,93 @@
+package app.orbe
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.orbe.net.Link
+import app.orbe.net.OrbeClient
+import app.orbe.net.PairingLink
+import app.orbe.net.Pc
+import app.orbe.net.PcStore
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = PcStore(app)
+    private val settingsStore = SettingsStore(app)
+    val client = OrbeClient(app, store)
+
+    private val _pcs = MutableStateFlow(store.all())
+    private val _settings = MutableStateFlow(settingsStore.load())
+    private val _pending = MutableStateFlow<PairingLink?>(null)
+    private val _badCode = MutableStateFlow(false)
+    val pcs = _pcs.asStateFlow()
+    val settings = _settings.asStateFlow()
+    /** Enlace abierto desde otra app: antes de conectar se pregunta. */
+    val pending = _pending.asStateFlow()
+    val badCode = _badCode.asStateFlow()
+
+    private var resumeWith: Pc? = null
+    private var sleep: Job? = null
+
+    init {
+        viewModelScope.launch { client.link.collect { _pcs.value = store.all() } }
+        store.all().find { it.id == store.lastPc }?.let(client::connect)
+    }
+
+    fun scanned(text: String) {
+        val link = PairingLink.parse(text)
+        _badCode.value = link == null
+        link?.let(client::pair)
+    }
+
+    fun opened(text: String) {
+        _pending.value = PairingLink.parse(text)
+        _badCode.value = _pending.value == null
+    }
+
+    fun answerPending(accept: Boolean) {
+        val link = _pending.value
+        _pending.value = null
+        if (accept && link != null) client.pair(link)
+    }
+
+    fun connect(pc: Pc) {
+        _badCode.value = false
+        client.connect(pc)
+    }
+
+    fun forget(pc: Pc) {
+        store.remove(pc.id)
+        if (store.lastPc == pc.id) store.lastPc = null
+        _pcs.value = store.all()
+    }
+
+    fun update(change: Settings.() -> Settings) {
+        _settings.value = _settings.value.change().also(settingsStore::save)
+    }
+
+    /** Al salir de la app se conserva la conexión unos segundos, por si solo fue mirar una notificación. */
+    fun hidden() {
+        sleep?.cancel()
+        sleep = viewModelScope.launch {
+            delay(30_000)
+            resumeWith = when (val l = client.link.value) {
+                is Link.Online -> l.pc
+                is Link.Connecting -> store.all().find { it.id == store.lastPc }
+                else -> null
+            }
+            if (resumeWith != null) client.disconnect()
+        }
+    }
+
+    fun visible() {
+        sleep?.cancel()
+        resumeWith?.let(client::connect)
+        resumeWith = null
+    }
+
+    override fun onCleared() = client.disconnect()
+}
