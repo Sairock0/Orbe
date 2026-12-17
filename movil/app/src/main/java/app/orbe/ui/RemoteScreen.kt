@@ -1,0 +1,274 @@
+package app.orbe.ui
+
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.orbe.MainViewModel
+import app.orbe.R
+import app.orbe.input.TouchpadView
+import app.orbe.net.Pc
+import app.orbe.net.Screen
+
+private enum class Tab { Control, Keyboard, Settings }
+
+@Composable
+fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
+    var tab by rememberSaveable { mutableStateOf(Tab.Control) }
+    BackHandler(tab != Tab.Control) { tab = Tab.Control }
+    HideSystemBars(tab == Tab.Control)
+
+    // Solo la pestaña de teclado deja sitio al teclado de Android: en versiones antiguas el sistema no avisa al cerrarlo.
+    val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(if (tab == Tab.Keyboard) edges.union(WindowInsets.ime) else edges)) {
+        val wide = maxWidth > maxHeight && maxWidth >= 480.dp || maxWidth >= 600.dp
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TopBar(model, pc, reconnecting) { if (wide) Tabs(tab, Modifier) { tab = it } }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (tab) {
+                    Tab.Control -> ControlTab(model, wide)
+                    Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize())
+                    Tab.Settings -> SettingsTab(model, pc)
+                }
+            }
+            if (!wide) Row(Modifier.fillMaxWidth()) { Tabs(tab, Modifier.weight(1f)) { tab = it } }
+        }
+    }
+}
+
+/** En el panel se ocultan las barras de Android: así deslizar cerca del borde no activa "volver". */
+@Composable
+private fun HideSystemBars(hide: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(hide) {
+        val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        if (hide) bars?.run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
+@Composable
+private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @Composable RowScope.() -> Unit) {
+    val screens by model.client.screens.collectAsStateWithLifecycle()
+    val cursor by model.client.cursor.collectAsStateWithLifecycle()
+    var choosing by remember { mutableStateOf(false) }
+    val tv = screens.find { it.id == pc.tv } ?: screens.find { it.tv }
+
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+            Text(pc.name, color = Tone.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(if (reconnecting) R.string.reconnecting else R.string.connected),
+                color = if (reconnecting) Tone.Warn else Tone.Soft, fontSize = 13.sp, maxLines = 1,
+            )
+        }
+        if (screens.size > 1) {
+            val onTv = tv != null && cursor == tv.id
+            Key(
+                {
+                    val target = if (onTv) screens.find { it.primary && it.id != tv.id } ?: screens.first { it.id != tv.id } else tv
+                    if (target == null) choosing = true else model.client.jump(target.id)
+                },
+                icon = R.drawable.ic_tv, label = stringResource(if (onTv) R.string.go_back_from_tv else R.string.go_to_tv),
+                iconSize = 22.dp, color = if (onTv) Tone.KeyOn else Tone.Key,
+            )
+        }
+        tabs()
+    }
+    if (choosing) TvPicker(screens, onDismiss = { choosing = false }) {
+        choosing = false
+        model.client.setTv(it.id)
+        model.client.jump(it.id)
+    }
+}
+
+@Composable
+fun TvPicker(screens: List<Screen>, onDismiss: () -> Unit, onPick: (Screen) -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss, containerColor = Tone.Key,
+    title = { Text(stringResource(R.string.pick_tv)) },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.pick_tv_body))
+            screens.forEach { s -> Key({ onPick(s) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_tv, label = s.name, color = Tone.KeyOn) }
+        }
+    },
+    confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+)
+
+@Composable
+private fun Tabs(current: Tab, each: Modifier, onSelect: (Tab) -> Unit) = listOf(
+    Triple(Tab.Control, R.drawable.ic_pad, R.string.tab_control),
+    Triple(Tab.Keyboard, R.drawable.ic_keyboard, R.string.tab_keyboard),
+    Triple(Tab.Settings, R.drawable.ic_settings, R.string.tab_settings),
+).forEach { (tab, icon, name) ->
+    Key(
+        { onSelect(tab) }, each, icon = icon, description = stringResource(name),
+        color = Color.Transparent, ink = if (tab == current) Tone.Accent else Tone.Soft,
+    )
+}
+
+@Composable
+private fun ControlTab(model: MainViewModel, wide: Boolean) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    var used by rememberSaveable { mutableStateOf(false) }
+    val gap = Arrangement.spacedBy(10.dp)
+    if (wide) {
+        Row(Modifier.fillMaxSize(), gap) {
+            Column(Modifier.width(76.dp).fillMaxHeight(), gap) { PlaybackKeys(model, Modifier.weight(1f).fillMaxWidth()) }
+            Column(Modifier.weight(1f).fillMaxHeight(), gap) {
+                Pad(model, hints = !used, onUse = { used = true }, Modifier.weight(1f))
+                if (settings.clickButtons) ClickButtons(model)
+            }
+            Column(Modifier.width(76.dp).fillMaxHeight(), gap) { VolumeKeys(model, Modifier.weight(1f).fillMaxWidth(), loudFirst = true) }
+        }
+    } else {
+        Column(Modifier.fillMaxSize(), gap) {
+            Pad(model, hints = !used, onUse = { used = true }, Modifier.weight(1f))
+            if (settings.clickButtons) ClickButtons(model)
+            Row(Modifier.fillMaxWidth().height(62.dp), gap) { PlaybackKeys(model, Modifier.weight(1f).fillMaxHeight()) }
+            Row(Modifier.fillMaxWidth().height(62.dp), gap) { VolumeKeys(model, Modifier.weight(1f).fillMaxHeight(), loudFirst = false) }
+        }
+    }
+}
+
+@Composable
+private fun Pad(model: MainViewModel, hints: Boolean, onUse: () -> Unit, modifier: Modifier) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    var touching by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.pad_description)
+    Box(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (touching) Tone.PadTouched else Tone.Pad),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedVisibility(hints, enter = fadeIn(), exit = fadeOut()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(R.string.pad_hint_move, R.string.pad_hint_tap, R.string.pad_hint_two).forEach {
+                    Text(stringResource(it), color = Tone.Hint, fontSize = 15.sp)
+                }
+            }
+        }
+        AndroidView(
+            factory = { TouchpadView(it, model.client) },
+            modifier = Modifier.fillMaxSize().systemGestureExclusion().semantics { contentDescription = description },
+            update = {
+                it.speed = settings.speed
+                it.scrollSpeed = settings.scroll
+                it.natural = settings.natural
+                it.vibrate = settings.vibrate
+                it.onTouching = { on ->
+                    touching = on
+                    if (on) onUse()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun PlaybackKeys(model: MainViewModel, each: Modifier) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    @Composable
+    fun media(key: String, icon: Int, name: Int, main: Boolean = false) = Key(
+        { model.client.key(key) }, each, icon = icon, description = stringResource(name), vibrate = settings.vibrate,
+        color = if (main) Tone.Accent else Tone.Key, ink = if (main) Tone.OnAccent else Tone.Ink,
+    )
+    media("prev", R.drawable.ic_prev, R.string.previous)
+    media("play", R.drawable.ic_play_pause, R.string.play_pause, main = true)
+    media("next", R.drawable.ic_next, R.string.next)
+}
+
+@Composable
+private fun VolumeKeys(model: MainViewModel, each: Modifier, loudFirst: Boolean) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    @Composable
+    fun volume(key: String, icon: Int, name: Int, repeat: Boolean) =
+        Key({ model.client.key(key) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate)
+
+    if (loudFirst) volume("volup", R.drawable.ic_vol_up, R.string.volume_up, repeat = true)
+    volume("voldown", R.drawable.ic_vol_down, R.string.volume_down, repeat = true)
+    volume("mute", R.drawable.ic_mute, R.string.mute, repeat = false)
+    if (!loudFirst) volume("volup", R.drawable.ic_vol_up, R.string.volume_up, repeat = true)
+}
+
+/** Botones de clic opcionales: se pueden mantener pulsados para arrastrar con otro dedo en el panel. */
+@Composable
+private fun ClickButtons(model: MainViewModel) = Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.spacedBy(10.dp)) {
+    listOf("l" to R.string.left_click, "r" to R.string.right_click).forEach { (button, name) ->
+        var pressed by remember { mutableStateOf(false) }
+        val description = stringResource(name)
+        Box(
+            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(if (pressed) Tone.KeyOn else Tone.Key)
+                .semantics { contentDescription = description }
+                .pointerInput(button) {
+                    awaitEachGesture {
+                        awaitFirstDown().consume()
+                        pressed = true
+                        model.client.button(button, "down")
+                        try {
+                            waitForUpOrCancellation()
+                        } finally {
+                            pressed = false
+                            model.client.button(button, "up")
+                        }
+                    }
+                },
+        )
+    }
+}

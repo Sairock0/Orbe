@@ -1,0 +1,216 @@
+using System.Buffers.Binary;
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json.Nodes;
+using Orbe.Input;
+using Orbe.Security;
+
+namespace Orbe.Net;
+
+/// <summary>Escucha a los teléfonos: TLS para órdenes y UDP cifrado para el movimiento.</summary>
+public sealed class OrbeServer : IDisposable
+{
+    public const int DefaultPort = 48620;
+    private const int MaxConnections = 32;
+
+    private readonly ConcurrentDictionary<ulong, ClientSession> _sessions = new();
+    private readonly CancellationTokenSource _stop = new();
+    private readonly X509Certificate2 _certificate;
+    private readonly TcpListener _tcp;
+    private readonly Socket _udp;
+    private readonly byte[] _pcId;
+    private Timer? _cursorTimer;
+    private string? _cursorDisplay;
+    private int _connections;
+
+    public OrbeServer(AppConfig config, X509Certificate2 certificate, IInputSink input, IDisplayMap displays, int port = DefaultPort, IPAddress? bind = null)
+    {
+        (Config, _certificate, Input, Displays) = (config, certificate, input, displays);
+        _ = AppConfig.TryDecode(config.PcId, out _pcId);
+        _tcp = new TcpListener(bind ?? IPAddress.Any, port);
+        _tcp.Start();
+        Port = ((IPEndPoint)_tcp.LocalEndpoint).Port;
+        _udp = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        const int sioUdpConnReset = -1744830452; // Sin esto, un teléfono que se va puede cortar la recepción.
+        _udp.IOControl(sioUdpConnReset, [0], null);
+        _udp.Bind(new IPEndPoint(bind ?? IPAddress.Any, Port));
+    }
+
+    public AppConfig Config { get; }
+    public PairingGate Pairing { get; } = new();
+    public int Port { get; }
+    internal IInputSink Input { get; }
+    internal IDisplayMap Displays { get; }
+
+    /// <summary>Cambió la lista de teléfonos emparejados o conectados.</summary>
+    public event Action? Changed;
+
+    public bool IsConnected(string deviceId) => _sessions.Values.Any(s => s.DeviceId == deviceId);
+    public int ConnectedCount => _sessions.Values.Select(s => s.DeviceId).Distinct().Count();
+
+    public void Start()
+    {
+        new Thread(ReceiveUdp) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "Orbe UDP" }.Start();
+        _ = AcceptAsync();
+        _cursorTimer = new Timer(_ => CheckCursor(), null, 300, 300);
+        Displays.Changed += SendDisplays;
+    }
+
+    public string PairingUri()
+    {
+        var hosts = string.Join(',', LocalAddresses().Take(4));
+        return $"orbe://pair?v=1&id={Config.PcId}&n={Uri.EscapeDataString(AppConfig.PcName)}&h={hosts}&p={Port}" +
+               $"&f={Identity.Fingerprint(_certificate)}&t={Pairing.Open()}";
+    }
+
+    public void Forget(string deviceId)
+    {
+        Config.Remove(deviceId);
+        foreach (var s in _sessions.Values.Where(s => s.DeviceId == deviceId)) s.Dispose();
+        Changed?.Invoke();
+    }
+
+    private async Task AcceptAsync()
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            TcpClient client;
+            try
+            {
+                client = await _tcp.AcceptTcpClientAsync(_stop.Token);
+            }
+            catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
+            {
+                return;
+            }
+            catch (SocketException)
+            {
+                continue;
+            }
+            if (Interlocked.Increment(ref _connections) > MaxConnections)
+            {
+                Interlocked.Decrement(ref _connections);
+                client.Dispose();
+                continue;
+            }
+            _ = ServeAsync(client);
+        }
+    }
+
+    private async Task ServeAsync(TcpClient client)
+    {
+        using var session = new ClientSession(this, client, _certificate);
+        try
+        {
+            await session.RunAsync(_stop.Token);
+        }
+        catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException
+                                      or InvalidDataException or System.Text.Json.JsonException
+                                      or System.Security.Authentication.AuthenticationException)
+        {
+            // Conexión perdida o mensaje inválido: se cierra esta sesión y las demás siguen.
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _connections);
+            if (_sessions.TryRemove(session.Id, out _)) Changed?.Invoke();
+        }
+    }
+
+    internal void Register(ClientSession session)
+    {
+        foreach (var old in _sessions.Values.Where(s => s.DeviceId == session.DeviceId)) old.Dispose();
+        _sessions[session.Id] = session;
+        Changed?.Invoke();
+    }
+
+    private void ReceiveUdp()
+    {
+        var buffer = new byte[256];
+        EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+        while (!_stop.IsCancellationRequested)
+        {
+            int length;
+            try
+            {
+                length = _udp.ReceiveFrom(buffer, ref from);
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+            catch (SocketException)
+            {
+                if (_stop.IsCancellationRequested) return;
+                continue;
+            }
+            var packet = buffer.AsSpan(0, length);
+            if (PointerPacket.IsOrbe(packet, PointerPacket.TypePointer) && length == PointerPacket.Size)
+            {
+                if (_sessions.TryGetValue(PointerPacket.SessionId(packet), out var session)) session.OnPointer(packet);
+            }
+            else if (PointerPacket.IsOrbe(packet, PointerPacket.TypeFind) && length == 28 && packet.Slice(4, 16).SequenceEqual(_pcId))
+            {
+                Answer(packet, from);
+            }
+        }
+    }
+
+    // El teléfono pregunta "¿dónde está mi PC?" cuando el router cambió la dirección.
+    private void Answer(ReadOnlySpan<byte> packet, EndPoint to)
+    {
+        Span<byte> reply = stackalloc byte[30];
+        packet.CopyTo(reply);
+        reply[3] = PointerPacket.TypeFound;
+        BinaryPrimitives.WriteUInt16BigEndian(reply[28..], (ushort)Port);
+        try
+        {
+            _udp.SendTo(reply, to);
+        }
+        catch (SocketException)
+        {
+        }
+    }
+
+    internal JsonArray DisplaysJson() => [.. Displays.All.Select(d => (JsonNode)new JsonObject
+    {
+        ["id"] = d.Id, ["name"] = d.Name, ["w"] = d.Right - d.Left, ["h"] = d.Bottom - d.Top, ["primary"] = d.Primary, ["tv"] = d.LooksLikeTv
+    })];
+
+    private void SendDisplays()
+    {
+        var message = new JsonObject { ["t"] = "displays", ["list"] = DisplaysJson() };
+        foreach (var s in _sessions.Values) s.Send(message);
+    }
+
+    private void CheckCursor()
+    {
+        if (_sessions.IsEmpty || Input.CurrentDisplay?.Id is not { } id || id == _cursorDisplay) return;
+        _cursorDisplay = id;
+        foreach (var s in _sessions.Values) s.Send(new JsonObject { ["t"] = "cursor", ["d"] = id });
+    }
+
+    /// <summary>Direcciones de este PC, primero las que tienen salida al router.</summary>
+    public static IEnumerable<IPAddress> LocalAddresses() =>
+        from nic in NetworkInterface.GetAllNetworkInterfaces()
+        where nic.OperationalStatus == OperationalStatus.Up && nic.NetworkInterfaceType != NetworkInterfaceType.Loopback
+        let ip = nic.GetIPProperties()
+        let gateway = ip.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any))
+        from a in ip.UnicastAddresses
+        where a.Address.AddressFamily == AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.")
+        orderby gateway descending, nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet descending
+        select a.Address;
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        Displays.Changed -= SendDisplays;
+        _cursorTimer?.Dispose();
+        _tcp.Dispose();
+        _udp.Dispose();
+        foreach (var s in _sessions.Values) s.Dispose();
+    }
+}

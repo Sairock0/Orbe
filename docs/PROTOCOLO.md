@@ -1,0 +1,68 @@
+# Protocolo de Orbe, versión 1
+
+El PC escucha en el puerto **48620**, por TCP y UDP. Los números van en orden de red (big-endian) y los binarios en texto usan base64url sin relleno.
+
+## Emparejar
+
+El QR contiene `orbe://pair?v=1&id=…&n=…&h=…&p=…&f=…&t=…`
+
+| Campo | Significado |
+|---|---|
+| `id` | Identificador del PC (16 bytes) |
+| `n` | Nombre del PC |
+| `h` | Direcciones IPv4 separadas por comas |
+| `p` | Puerto |
+| `f` | SHA-256 del certificado del PC |
+| `t` | Código de un solo uso (16 bytes). Caduca a los 5 minutos o al cerrar la ventana |
+
+El teléfono abre TLS 1.2 o 1.3 y **solo acepta un certificado con la huella `f`**. No intervienen autoridades externas.
+
+## Órdenes (TCP con TLS)
+
+Cada mensaje: longitud `u32` (tipo + contenido), tipo `u8`, contenido. El tipo 1 es JSON en UTF-8; los tipos desconocidos se ignoran.
+
+El primer mensaje del teléfono es uno de estos. Antes de aceptarlo, el PC no obedece ninguna orden:
+
+```json
+{"t":"pair","v":1,"id":"<teléfono>","token":"<t del QR>","name":"Samsung A52"}
+{"t":"auth","v":1,"id":"<teléfono>","secret":"<clave guardada>"}
+```
+
+El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hello` trae `secret` (solo al emparejar), `pc`, `displays`, `cursor` y `udp` con el identificador de sesión y la clave AES. El PC guarda únicamente el SHA-256 de `secret`.
+
+| Del teléfono | Campos |
+|---|---|
+| `btn` | `b`: `l`, `r`, `m`; `a`: `click`, `down`, `up`; más los totales |
+| `ptr` | Solo los totales. Se usa si el UDP no llega |
+| `zoom` | `d`: pasos |
+| `key` | `k`: nombre de la tecla; `m`: modificadores; `a`: `down` o `up` para mantener |
+| `text` | `text`, `m` |
+| `jump` | `d`: monitor |
+| `ping` | `n` |
+
+| Del PC | Campos |
+|---|---|
+| `pong` | `n`; `u`: última secuencia recibida por UDP |
+| `udpok` | Llegó el primer paquete UDP |
+| `cursor` | `d`: monitor donde está el puntero |
+| `displays` | `list`: cambió la configuración de pantallas |
+
+Si el PC no recibe nada en 12 segundos, cierra la sesión y suelta lo que estuviera pulsado.
+
+## Movimiento (UDP)
+
+Se envían **totales acumulados**, no pasos. Si un paquete se pierde, el siguiente trae todo lo que faltaba; si llega tarde, se descarta por su secuencia. Los clics llevan los mismos totales, así que nunca ocurren antes que el movimiento anterior.
+
+| Bytes | Contenido |
+|---|---|
+| 0–3 | `O` `R`, versión 1, tipo 1 |
+| 4–11 | Sesión |
+| 12–19 | Secuencia. Hace de nonce (precedida de 4 ceros) y siempre crece |
+| 20–35 | Cifrado: `x`, `y`, rueda `x`, rueda `y` (`i32`) |
+| 36–51 | Sello AES-256-GCM, que también protege la cabecera |
+
+`x` e `y` van en 1/64 de píxel a 96 ppp; el PC los escala según el monitor. En la rueda, 120 es un paso. Los totales dan la vuelta al desbordarse.
+
+## Encontrar un PC que cambió de dirección (UDP)
+
+El teléfono difunde `O R 1 2` + id del PC + 8 bytes al azar. Solo responde ese PC, con `O R 1 3` + lo mismo + puerto `u16`. La respuesta no es de fiar por sí sola: después se comprueba el certificado como siempre.

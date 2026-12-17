@@ -1,0 +1,203 @@
+using System.Net;
+using System.Security.Authentication;
+using System.Text.Json.Nodes;
+using Orbe.Net;
+using Orbe.Security;
+
+namespace Orbe.Tests;
+
+public sealed class ServerTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("orbe-test").FullName;
+    private readonly RecordingInput _sink = new() { CurrentDisplay = FakeDisplays.Main };
+    private readonly FakeDisplays _displays = new();
+    private readonly OrbeServer _server;
+
+    public ServerTests()
+    {
+        _server = new OrbeServer(new AppConfig(_dir), Identity.LoadOrCreate(_dir), _sink, _displays, 0, IPAddress.Loopback);
+        _server.Start();
+    }
+
+    public void Dispose()
+    {
+        _server.Dispose();
+        Directory.Delete(_dir, true);
+    }
+
+    private TestPhone Phone(string? id = null) => id is null ? new(new Uri(_server.PairingUri())) : new(new Uri(_server.PairingUri())) { Id = id };
+
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(10);
+        Assert.True(condition());
+    }
+
+    [Fact]
+    public async Task Empareja_una_vez_y_luego_entra_con_su_clave()
+    {
+        using var first = Phone();
+        var hello = await first.PairAsync();
+        Assert.Equal("hello", (string?)hello!["t"]);
+        Assert.Equal(3, hello["displays"]!.AsArray().Count);
+        Assert.True((bool)hello["displays"]![0]!["tv"]!);
+        var secret = (string)hello["secret"]!;
+        Assert.DoesNotContain(secret, File.ReadAllText(Path.Combine(_dir, "config.json")));
+
+        using var again = Phone(first.Id);
+        Assert.Equal("hello", (string?)(await again.AuthAsync(secret))!["t"]);
+        Assert.Single(_server.Config.Devices);
+    }
+
+    [Fact]
+    public async Task El_codigo_QR_solo_vale_una_vez()
+    {
+        using var first = Phone();
+        await first.PairAsync();
+        using var second = Phone();
+        Assert.Equal("token", (string?)(await second.PairAsync(first.Token))!["why"]);
+    }
+
+    [Fact]
+    public async Task Con_la_ventana_cerrada_no_se_puede_emparejar()
+    {
+        using var phone = Phone();
+        _server.Pairing.Close();
+        Assert.Equal("denied", (string?)(await phone.PairAsync())!["t"]);
+        Assert.Empty(_server.Config.Devices);
+    }
+
+    [Fact]
+    public async Task Una_clave_falsa_o_un_telefono_quitado_no_entran()
+    {
+        using var phone = Phone();
+        var secret = (string)(await phone.PairAsync())!["secret"]!;
+        using var liar = Phone(phone.Id);
+        Assert.Equal("denied", (string?)(await liar.AuthAsync(AppConfig.Encode(new byte[32])))!["t"]);
+
+        await Until(() => _server.IsConnected(phone.Id));
+        _server.Forget(phone.Id);
+        await Until(() => !_server.IsConnected(phone.Id));
+        using var removed = Phone(phone.Id);
+        Assert.Equal("denied", (string?)(await removed.AuthAsync(secret))!["t"]);
+    }
+
+    [Fact]
+    public async Task El_telefono_rechaza_un_PC_con_otro_certificado()
+    {
+        var uri = _server.PairingUri();
+        using var phone = new TestPhone(new Uri(uri.Replace("&f=", "&f=X")));
+        await Assert.ThrowsAsync<AuthenticationException>(phone.ConnectAsync);
+    }
+
+    [Fact]
+    public async Task Antes_de_identificarse_no_se_acepta_ninguna_orden()
+    {
+        using var phone = Phone();
+        await phone.HelloAsync(new JsonObject { ["t"] = "btn", ["b"] = "l", ["a"] = "click" });
+        await Task.Delay(100);
+        Assert.Empty(_sink.Log);
+    }
+
+    [Fact]
+    public async Task El_movimiento_por_UDP_llega_y_se_confirma()
+    {
+        using var phone = Phone();
+        await phone.PairAsync();
+        await Until(() => _server.IsConnected(phone.Id));
+        phone.SendUdp(phone.Packet(1, 12, 7));
+        await phone.ReadUntilAsync("udpok");
+        Assert.Equal((12, 7), (_sink.X, _sink.Y));
+    }
+
+    [Fact]
+    public async Task Un_paquete_UDP_manipulado_o_repetido_no_mueve_nada()
+    {
+        using var phone = Phone();
+        await phone.PairAsync();
+        await Until(() => _server.IsConnected(phone.Id));
+        var good = phone.Packet(1, 10, 0);
+        var bad = phone.Packet(2, 500, 0);
+        bad[25] ^= 1;
+        phone.SendUdp(bad);
+        phone.SendUdp(good);
+        phone.SendUdp(good);
+        await phone.ReadUntilAsync("udpok");
+        await Task.Delay(100);
+        Assert.Equal(10, _sink.X);
+    }
+
+    [Fact]
+    public async Task El_clic_ocurre_donde_toca_aunque_el_UDP_se_retrase()
+    {
+        using var phone = Phone();
+        await phone.PairAsync();
+        await Until(() => _server.IsConnected(phone.Id));
+        var late = phone.Packet(1, 100, 40);
+        await phone.SendAsync(new() { ["t"] = "btn", ["b"] = "l", ["a"] = "click", ["s"] = 2, ["x"] = 100 * 64, ["y"] = 40 * 64, ["wx"] = 0, ["wy"] = 0 });
+        await Until(() => _sink.Log.Length == 2);
+        phone.SendUdp(late);
+        await Task.Delay(100);
+        Assert.Equal(["Left down @100,40", "Left up @100,40"], _sink.Log);
+        Assert.Equal(100, _sink.X);
+    }
+
+    [Fact]
+    public async Task Si_se_corta_a_mitad_de_un_arrastre_suelta_el_boton()
+    {
+        using (var phone = Phone())
+        {
+            await phone.PairAsync();
+            await phone.SendAsync(new() { ["t"] = "btn", ["b"] = "l", ["a"] = "down" });
+            await Until(() => _sink.Log.Length == 1);
+        }
+        await Until(() => _sink.Log.Contains("Left up @0,0"));
+    }
+
+    [Fact]
+    public async Task Texto_teclas_y_salto_a_la_tele()
+    {
+        using var phone = Phone();
+        await phone.PairAsync();
+        await phone.SendAsync(new() { ["t"] = "text", ["text"] = "Holá ñ 😀" });
+        await phone.SendAsync(new() { ["t"] = "key", ["k"] = "tab", ["m"] = new JsonArray("alt") });
+        await phone.SendAsync(new() { ["t"] = "key", ["k"] = "inventada" });
+        await phone.SendAsync(new() { ["t"] = "jump", ["d"] = "tv" });
+        var moved = await phone.ReadUntilAsync("cursor");
+        while ((string?)moved["d"] != "tv") moved = await phone.ReadUntilAsync("cursor");
+        Assert.Equal(["text Holá ñ 😀", "12+", "09+", "09-", "12-", "jump SONY TV"], _sink.Log);
+    }
+
+    [Fact]
+    public async Task El_telefono_encuentra_al_PC_si_cambio_de_direccion()
+    {
+        using var phone = Phone();
+        AppConfig.TryDecode(_server.Config.PcId, out var id);
+        byte[] ask = [(byte)'O', (byte)'R', 1, PointerPacket.TypeFind, .. id, 1, 2, 3, 4, 5, 6, 7, 8];
+        phone.SendUdp(ask);
+        var reply = await phone.ReceiveUdpAsync();
+        Assert.NotNull(reply);
+        Assert.Equal(PointerPacket.TypeFound, reply[3]);
+        Assert.Equal(_server.Port, reply[28] << 8 | reply[29]);
+
+        ask[10] ^= 1; // otro PC: silencio
+        phone.SendUdp(ask);
+        Assert.Null(await phone.ReceiveUdpAsync());
+    }
+
+    [Fact]
+    public async Task Basura_en_el_puerto_no_tumba_el_servidor()
+    {
+        using (var raw = new System.Net.Sockets.TcpClient())
+        {
+            await raw.ConnectAsync(IPAddress.Loopback, _server.Port);
+            await raw.GetStream().WriteAsync("GET / HTTP/1.1\r\n\r\n"u8.ToArray());
+        }
+        using var phone = Phone();
+        phone.SendUdp([1, 2, 3]);
+        phone.SendUdp(new byte[300]);
+        Assert.Equal("hello", (string?)(await phone.PairAsync())!["t"]);
+        phone.SendUdp(phone.Packet(1, 1, 0));
+        await phone.ReadUntilAsync("udpok");
+    }
+}

@@ -1,0 +1,33 @@
+using Orbe.Input;
+
+namespace Orbe.Tests;
+
+/// <summary>Anota las órdenes en vez de mover el ratón de verdad.</summary>
+public sealed class RecordingInput : IInputSink
+{
+    private readonly List<string> _log = [];
+    public double X, Y;
+
+    public string[] Log { get { lock (_log) return [.. _log]; } }
+    private void Add(string s) { lock (_log) _log.Add(s); }
+
+    public void MoveBy(double dx, double dy) { X += dx; Y += dy; }
+    public void Wheel(int v, int h) => Add($"wheel {v} {h}");
+    public void Button(MouseButton b, bool down) => Add($"{b} {(down ? "down" : "up")} @{X:0},{Y:0}");
+    public void Key(ushort vk, bool down) => Add($"{vk:X2}{(down ? "+" : "-")}");
+    public void Text(string text) => Add($"text {text}");
+    public (ushort Vk, bool Shift)? KeyFor(char c) => c == '€' ? null : (char.ToUpperInvariant(c), char.IsAsciiLetterUpper(c));
+    public void JumpTo(Display display) { CurrentDisplay = display; Add($"jump {display.Name}"); }
+    public Display? CurrentDisplay { get; set; }
+}
+
+public sealed class FakeDisplays : IDisplayMap
+{
+    // La disposición real de este tipo de mesa: TV 4K, monitor 1080p y principal 1440p, a distintas alturas.
+    public static readonly Display Tv = new("tv", "SONY TV", -5760, 86, -1920, 2246, 2.5, false);
+    public static readonly Display Side = new("side", "LF22T35", -1920, 90, 0, 1170, 1, false);
+    public static readonly Display Main = new("main", "H27T27", 0, 0, 2560, 1440, 1.25, true);
+    public IReadOnlyList<Display> All { get; } = [Tv, Side, Main];
+    public event Action? Changed;
+    public void RaiseChanged() => Changed?.Invoke();
+}

@@ -1,0 +1,237 @@
+package app.orbe.net
+
+import android.content.Context
+import android.net.wifi.WifiManager
+import android.os.Build
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONException
+import java.io.Closeable
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.SSLSocket
+
+enum class Failure { Unreachable, Token, Removed, Identity, Version }
+
+sealed interface Link {
+    data object Idle : Link
+    data class Connecting(val name: String, val again: Boolean) : Link
+    data class Online(val pc: Pc) : Link
+    data class Failed(val name: String, val why: Failure) : Link
+}
+
+/** Mantiene la conexión con un PC: la abre, la recupera si se corta y expone su estado. */
+class OrbeClient(context: Context, private val store: PcStore) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val network = LocalNetwork(context)
+    private val wifiLock = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.createWifiLock(
+        // Sin esto el Wi-Fi del teléfono "duerme" entre paquetes y el puntero va a tirones.
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF, "orbe",
+    )?.apply { setReferenceCounted(false) }
+
+    private val _link = MutableStateFlow<Link>(Link.Idle)
+    private val _screens = MutableStateFlow<List<Screen>>(emptyList())
+    private val _cursor = MutableStateFlow<String?>(null)
+    private val _latency = MutableStateFlow<Int?>(null)
+    val link: StateFlow<Link> = _link.asStateFlow()
+    val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
+    /** Monitor donde está ahora el puntero. */
+    val cursor: StateFlow<String?> = _cursor.asStateFlow()
+    val latency: StateFlow<Int?> = _latency.asStateFlow()
+
+    private var attempt: Attempt? = null
+    @Volatile private var session: Session? = null
+
+    fun connect(pc: Pc) = start(pc, null)
+
+    fun pair(link: PairingLink) =
+        start(Pc(link.pcId, link.name, link.hosts, link.port, link.fingerprint, "", store.all().find { it.id == link.pcId }?.tv), link.token)
+
+    @Synchronized
+    private fun start(pc: Pc, token: String?) {
+        stopCurrent()
+        _link.value = Link.Connecting(pc.name, again = false)
+        attempt = Attempt(pc, token)
+    }
+
+    @Synchronized
+    fun disconnect() {
+        stopCurrent()
+        _link.value = Link.Idle
+    }
+
+    private fun stopCurrent() {
+        attempt?.stop()
+        attempt = null
+        session = null
+        _latency.value = null
+        runCatching { wifiLock?.release() }
+    }
+
+    fun setTv(screen: String) {
+        val online = _link.value as? Link.Online ?: return
+        val pc = online.pc.copy(tv = screen)
+        store.save(pc)
+        _link.value = Link.Online(pc)
+    }
+
+    // --- Órdenes ---
+
+    fun move(dx: Float, dy: Float) { session?.pointer?.move(dx, dy) }
+    fun wheel(dx: Float, dy: Float) { session?.pointer?.wheel(dx, dy) }
+
+    private fun send(type: String, build: JSONObject.() -> Unit) {
+        session?.send(JSONObject().put("t", type).apply(build))
+    }
+
+    /** [action]: "click", "down" o "up". */
+    fun button(button: String, action: String) {
+        val s = session ?: return
+        s.send(s.pointer.stamp(JSONObject().put("t", "btn").put("b", button).put("a", action)))
+    }
+
+    fun zoom(steps: Int) = send("zoom") { put("d", steps) }
+    fun key(name: String, vararg modifiers: String) = key(name, modifiers.toSet())
+    fun key(name: String, modifiers: Set<String>) = send("key") { put("k", name).put("m", JSONArray(modifiers.toList())) }
+    fun text(text: String, modifiers: Set<String> = emptySet()) =
+        text.chunked(1000).forEach { part -> send("text") { put("text", part).put("m", JSONArray(modifiers.toList())) } }
+    fun jump(screen: String) = send("jump") { put("d", screen) }
+
+    /** Una conexión y sus reintentos. Al pararla se cierran sus sockets, que es lo que despierta a los hilos bloqueados. */
+    private inner class Attempt(private var pc: Pc, private var token: String?) {
+        private val open = HashSet<Closeable>()
+        private var stopped = false
+        private val job: Job = scope.launch { keepConnected() }
+
+        fun stop() {
+            job.cancel()
+            synchronized(open) { stopped = true }
+            scope.launch { closeAll() } // Cerrar TLS escribe en la red: nunca en el hilo de la pantalla.
+        }
+
+        private fun closeAll() = synchronized(open) {
+            open.forEach { runCatching { it.close() } }
+            open.clear()
+        }
+
+        private fun track(c: Closeable) = synchronized(open) {
+            open += c
+            if (stopped) runCatching { c.close() }
+        }
+
+        private fun publish(link: Link) = synchronized(this@OrbeClient) { if (!stopped) _link.value = link }
+
+        private suspend fun keepConnected() {
+            var failures = 0
+            var wasOnline = false
+            while (currentCoroutineContext().isActive) {
+                try {
+                    val socket = dial()
+                    val s = Session(socket, network, ::welcome, greeting())
+                    synchronized(this@OrbeClient) {
+                        if (stopped) return s.close()
+                        session = s
+                    }
+                    wasOnline = true
+                    failures = 0
+                    publish(Link.Online(pc))
+                    runCatching { wifiLock?.acquire() }
+                    s.run(::onMessage) { _latency.value = it }
+                } catch (e: Denied) {
+                    return publish(Link.Failed(pc.name, when (e.why) { "token" -> Failure.Token; "version" -> Failure.Version; else -> Failure.Removed }))
+                } catch (_: IdentityMismatch) {
+                    return publish(Link.Failed(pc.name, Failure.Identity))
+                } catch (_: IOException) {
+                } catch (_: JSONException) {
+                } finally {
+                    synchronized(this@OrbeClient) {
+                        if (!stopped) {
+                            session = null
+                            _latency.value = null
+                            runCatching { wifiLock?.release() }
+                        }
+                    }
+                    closeAll()
+                }
+                failures++
+                if (failures >= if (wasOnline) 20 else 2) return publish(Link.Failed(pc.name, Failure.Unreachable))
+                publish(Link.Connecting(pc.name, again = wasOnline))
+                delay((250L * failures).coerceAtMost(3000))
+            }
+        }
+
+        /** Prueba todas las direcciones a la vez y, si tarda, pregunta a la red. Gana la primera que responde. */
+        private suspend fun dial(): SSLSocket {
+            val winner = CompletableDeferred<SSLSocket>()
+            val pending = AtomicInteger(pc.hosts.size + 1)
+            val mismatch = AtomicBoolean()
+            fun failed(e: IOException) {
+                if (e is IdentityMismatch) mismatch.set(true)
+                if (pending.decrementAndGet() == 0) winner.completeExceptionally(if (mismatch.get()) IdentityMismatch() else IOException("Sin respuesta"))
+            }
+            fun tryHost(host: String, port: Int) = try {
+                val socket = network.connect(host, port, pc.fingerprint, 3000, ::track)
+                if (winner.complete(socket)) pc = pc.copy(hosts = listOf(host) + (pc.hosts - host).take(5), port = port) else socket.close()
+            } catch (e: IOException) {
+                failed(e)
+            }
+
+            val known = pc.hosts
+            known.forEach { host -> scope.launch { tryHost(host, pc.port) } }
+            scope.launch {
+                delay(600)
+                if (winner.isCompleted) return@launch
+                val found = runCatching { network.find(pc.id, pc.port) }.getOrNull()
+                if (found == null || found.first in known) failed(IOException("No encontrado")) else tryHost(found.first, found.second)
+            }
+            return winner.await()
+        }
+
+        private fun greeting(): JSONObject = JSONObject().put("v", 1).put("id", store.deviceId).apply {
+            val code = token
+            if (code != null) put("t", "pair").put("token", code).put("name", deviceName())
+            else put("t", "auth").put("secret", pc.secret)
+        }
+
+        private fun welcome(m: JSONObject) {
+            val secret = if (m.isNull("secret")) pc.secret else m.getString("secret")
+            pc = pc.copy(secret = secret, name = m.getJSONObject("pc").getString("name"), tv = store.all().find { it.id == pc.id }?.tv ?: pc.tv)
+            token = null
+            store.save(pc)
+            store.lastPc = pc.id
+            _screens.value = readScreens(m.getJSONArray("displays"))
+            _cursor.value = if (m.isNull("cursor")) null else m.getString("cursor")
+        }
+
+        private fun onMessage(m: JSONObject) {
+            when (m.optString("t")) {
+                "displays" -> _screens.value = readScreens(m.getJSONArray("list"))
+                "cursor" -> _cursor.value = m.optString("d")
+            }
+        }
+    }
+
+    private fun readScreens(list: JSONArray) = (0 until list.length()).map {
+        val o = list.getJSONObject(it)
+        Screen(o.getString("id"), o.getString("name"), o.optBoolean("primary"), o.optBoolean("tv"))
+    }
+
+    private fun deviceName(): String {
+        val maker = Build.MANUFACTURER.replaceFirstChar(Char::uppercase)
+        return if (Build.MODEL.startsWith(maker, ignoreCase = true)) Build.MODEL else "$maker ${Build.MODEL}"
+    }
+}
