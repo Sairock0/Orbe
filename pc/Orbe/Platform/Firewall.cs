@@ -13,13 +13,11 @@ public static class Firewall
     private static string RuleName(int protocol) => protocol == Tcp ? "Orbe (TCP)" : "Orbe (UDP)";
     private static dynamic Create(string progId) => Activator.CreateInstance(Type.GetTypeFromProgID(progId, throwOnError: true)!)!;
 
-    public static bool IsAllowed(int port) => Matches(Tcp, port) && Matches(Udp, port) && !IsBlocked();
-
-    private static bool IsBlocked()
+    public static bool IsAllowed(int port)
     {
         try
         {
-            return HasBlock(Create("HNetCfg.FwPolicy2").Rules, Environment.ProcessPath!);
+            return Allows(Create("HNetCfg.FwPolicy2").Rules, Environment.ProcessPath!, port);
         }
         catch (COMException)
         {
@@ -27,12 +25,22 @@ public static class Firewall
         }
     }
 
-    /// <summary>Un bloqueo de Windows para este programa gana a cualquier permiso.</summary>
-    public static bool HasBlock(dynamic rules, string path)
+    /// <summary>
+    /// Hay permiso si este programa, en esta carpeta, tiene sus reglas de TCP y UDP para el puerto y ningún bloqueo.
+    /// Se buscan por programa y no por nombre: otra copia de Orbe tiene reglas con el mismo nombre.
+    /// </summary>
+    public static bool Allows(dynamic rules, string path, int port)
     {
+        bool tcp = false, udp = false;
         foreach (var rule in rules)
-            if (IsFor(rule, path) && rule.Enabled && rule.Action == Block && rule.Direction == Inbound) return true;
-        return false;
+        {
+            if (!IsFor(rule, path) || !rule.Enabled || rule.Direction != Inbound) continue;
+            if (rule.Action == Block) return false; // Un bloqueo gana a cualquier permiso.
+            if (rule.Action != Allow || (string)rule.LocalPorts != port.ToString()) continue;
+            if (rule.Protocol == Tcp) tcp = true;
+            else if (rule.Protocol == Udp) udp = true;
+        }
+        return tcp && udp;
     }
 
     /// <summary>
@@ -54,20 +62,6 @@ public static class Firewall
 
     private static bool IsFor(dynamic rule, string path) =>
         string.Equals((string?)rule.ApplicationName, path, StringComparison.OrdinalIgnoreCase);
-
-    private static bool Matches(int protocol, int port)
-    {
-        try
-        {
-            var rule = Create("HNetCfg.FwPolicy2").Rules.Item(RuleName(protocol));
-            return rule.Enabled && rule.Action == Allow && rule.Protocol == protocol && (string)rule.LocalPorts == port.ToString()
-                && string.Equals((string)rule.ApplicationName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception e) when (e is COMException or FileNotFoundException)
-        {
-            return false;
-        }
-    }
 
     /// <summary>Abre el aviso de administrador de Windows. Devuelve false si la persona lo rechaza.</summary>
     public static async Task<bool> RequestAsync(int port)
@@ -97,9 +91,8 @@ public static class Firewall
             var rules = Create("HNetCfg.FwPolicy2").Rules;
 
             // Si antes se pulsó "Cancelar" en el aviso de Windows, quedó una regla que bloquea a Orbe y gana a las demás.
+            // Solo se tocan las reglas de esta copia: las de otra copia de Orbe se dejan como están.
             RemoveOwn(rules, path);
-            foreach (var name in new[] { RuleName(Tcp), RuleName(Udp) }) // De una copia de Orbe que estaba en otra carpeta.
-                try { rules.Remove(name); } catch (Exception e) when (e is COMException or FileNotFoundException) { }
 
             foreach (var protocol in new[] { Tcp, Udp })
             {

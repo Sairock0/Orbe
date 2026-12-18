@@ -7,6 +7,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Orbe.Input;
+using Orbe.Platform;
 using Orbe.Security;
 
 namespace Orbe.Net;
@@ -27,6 +28,9 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
 
     public ulong Id { get; } = BinaryPrimitives.ReadUInt64BigEndian(RandomNumberGenerator.GetBytes(8));
     public string DeviceId { get; private set; } = "";
+
+    /// <summary>Cómo fue el saludo, para el registro.</summary>
+    public string Outcome { get; private set; } = "sin saludo";
 
     public async Task RunAsync(CancellationToken stop)
     {
@@ -56,6 +60,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
         _cipher = new AesGcm(_key, PointerPacket.TagSize);
         Send(hello);
         server.Register(this);
+        Log.Write($"{(tcp.Client.RemoteEndPoint as System.Net.IPEndPoint)?.Address}: {Outcome}");
         var writer = WriteAsync(tls, stop);
         try
         {
@@ -77,7 +82,11 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
 
     private (bool Accepted, JsonObject Reply) Welcome(JsonObject m)
     {
-        static (bool, JsonObject) Deny(string why) => (false, new JsonObject { ["t"] = "denied", ["why"] = why });
+        (bool, JsonObject) Deny(string why)
+        {
+            Outcome = $"rechazado ({why})";
+            return (false, new JsonObject { ["t"] = "denied", ["why"] = why });
+        }
 
         if (m.Int("v") != ProtocolVersion) return Deny("version");
         var id = m.Text("id") ?? "";
@@ -99,6 +108,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
         }
 
         DeviceId = id;
+        Outcome = secret is null ? "conectado" : "emparejado";
         return (true, new JsonObject
         {
             ["t"] = "hello",

@@ -65,6 +65,7 @@ public partial class MainWindow : Window
         FirewallAllow.IsEnabled = false;
         var allowed = await Firewall.RequestAsync(_options.Port);
         FirewallAllow.IsEnabled = true;
+        Log.Write($"Permiso del firewall: {(allowed ? "concedido" : "rechazado")}");
         if (allowed) OnSkipFirewall(sender, e);
     }
 
