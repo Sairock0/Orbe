@@ -61,7 +61,7 @@ Se envían **totales acumulados**, no pasos. Si un paquete se pierde, el siguien
 | 20–35 | Cifrado: `x`, `y`, rueda `x`, rueda `y` (`i32`) |
 | 36–51 | Sello AES-256-GCM, que también protege la cabecera |
 
-`x` e `y` van en 1/64 de píxel a 96 ppp; el PC los escala según el monitor. En la rueda, 120 es un paso. Los totales dan la vuelta al desbordarse.
+`x` e `y` van en 1/64 de "cuenta" de ratón: el PC los envía a Windows como movimiento relativo, así que se aplican la velocidad y la aceleración del puntero de Windows. En la rueda, 120 es un paso. Los totales dan la vuelta al desbordarse.
 
 ## Encontrar un PC que cambió de dirección (UDP)
 

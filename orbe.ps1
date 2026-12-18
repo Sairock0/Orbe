@@ -30,14 +30,13 @@ try {
     }
     else {
         if (-not $env:ORBE_FIRMA) { throw 'Falta la clave de firma: define ORBE_FIRMA con la ruta de firma.properties.' }
-        # Cada parte lleva su número: si solo cambia el PC, el teléfono no tiene que reinstalar nada.
-        $version = ([xml](Get-Content "$raiz\pc\Orbe\Orbe.csproj")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-        $versionMovil = [regex]::Match((Get-Content "$raiz\movil\app\build.gradle.kts" -Raw), 'versionName = "([^"]+)"').Groups[1].Value
+        # Un solo número para las dos partes, en el archivo VERSION.
+        $version = (Get-Content "$raiz\VERSION" -Raw).Trim()
         $salida = New-Item -ItemType Directory -Force "$raiz\salida"
         Invoke-Paso 'Programa de Windows' { dotnet publish "$raiz\pc\Orbe" -c Release -o "$raiz\pc\Orbe\bin\publicar" --nologo }
         Invoke-Paso 'App de Android' { .\gradlew.bat :app:assembleRelease --console=plain -q --no-daemon "-Pkotlin.compiler.execution.strategy=in-process" }
         Copy-Item "$raiz\pc\Orbe\bin\publicar\Orbe.exe" "$salida\Orbe-Windows-$version.exe" -Force
-        Copy-Item "$raiz\movil\app\build\outputs\apk\release\app-release.apk" "$salida\Orbe-Android-$versionMovil.apk" -Force
+        Copy-Item "$raiz\movil\app\build\outputs\apk\release\app-release.apk" "$salida\Orbe-Android-$version.apk" -Force
         Get-ChildItem $salida | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
     }
 }

@@ -21,8 +21,10 @@ android {
         applicationId = "app.orbe"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Un solo número para el PC y el teléfono: está en el archivo VERSION. 0.2.0 -> 200.
+        val version = rootProject.file("../VERSION").readText().trim()
+        versionName = version
+        versionCode = version.split(".").map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
 
     signingConfigs {

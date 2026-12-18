@@ -6,7 +6,7 @@ namespace Orbe.Input;
 /// </summary>
 public sealed class RemoteInput(IInputSink sink)
 {
-    /// <summary>El movimiento viaja en 1/64 de píxel lógico.</summary>
+    /// <summary>El movimiento viaja en 1/64 de "cuenta" de ratón.</summary>
     public const double Units = 64.0;
     private const int MinWheel = 8;
 

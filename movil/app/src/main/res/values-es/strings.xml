@@ -36,6 +36,8 @@
     <string name="previous">Anterior</string>
     <string name="play_pause">Reproducir o pausar</string>
     <string name="next">Siguiente</string>
+    <string name="back10">Atrasar 10 segundos</string>
+    <string name="forward10">Adelantar 10 segundos</string>
     <string name="volume_up">Subir volumen</string>
     <string name="volume_down">Bajar volumen</string>
     <string name="mute">Silenciar</string>

@@ -36,6 +36,8 @@
     <string name="previous">Previous</string>
     <string name="play_pause">Play or pause</string>
     <string name="next">Next</string>
+    <string name="back10">Back 10 seconds</string>
+    <string name="forward10">Forward 10 seconds</string>
     <string name="volume_up">Volume up</string>
     <string name="volume_down">Volume down</string>
     <string name="mute">Mute</string>

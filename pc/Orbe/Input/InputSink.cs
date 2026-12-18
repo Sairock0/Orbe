@@ -8,7 +8,7 @@ public enum MouseButton { Left, Right, Middle }
 /// <summary>Lo que un teléfono puede hacer sobre el PC. Las pruebas usan una versión que solo anota.</summary>
 public interface IInputSink
 {
-    /// <summary>Mueve el puntero en píxeles "lógicos" (96 ppp); se escala según el monitor.</summary>
+    /// <summary>Mueve el puntero en "cuentas" de ratón; Windows aplica su velocidad y su aceleración.</summary>
     void MoveBy(double dx, double dy);
     void Wheel(int vertical, int horizontal);
     void Button(MouseButton button, bool down);
@@ -25,8 +25,6 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
     private static readonly int InputSize = Marshal.SizeOf<Native.INPUT>();
     private readonly Lock _gate = new();
     private double _restX, _restY;
-    private (int X, int Y) _last;
-    private long _lastAt;
 
     /// <summary>Se lanza tras un salto de monitor, con la posición en píxeles físicos.</summary>
     public event Action<int, int, Display>? Jumped;
@@ -40,21 +38,21 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
         }
     }
 
+    /// <summary>
+    /// Mueve como un ratón de verdad: "tanto a la derecha", no "ve a tal punto". Así Windows aplica su propia
+    /// velocidad y aceleración (Mejorar la precisión del puntero) y cruza monitores como con un ratón.
+    /// </summary>
     public void MoveBy(double dx, double dy)
     {
         lock (_gate)
         {
-            var all = displays.All;
-            if (all.Count == 0) return;
-            var (x, y) = Position();
-            var scale = PointerMath.Nearest(all, x, y).Scale;
-            _restX += dx * scale;
-            _restY += dy * scale;
+            _restX += dx;
+            _restY += dy;
             int stepX = (int)_restX, stepY = (int)_restY;
             if (stepX == 0 && stepY == 0) return;
             _restX -= stepX;
             _restY -= stepY;
-            MoveTo(all, x + stepX, y + stepY);
+            Mouse(Native.MouseMove, stepX, stepY);
         }
     }
 
@@ -69,13 +67,6 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
         Jumped?.Invoke(x, y, display);
     }
 
-    // Justo después de mover, Windows puede devolver aún la posición anterior: usamos la nuestra.
-    private (int X, int Y) Position()
-    {
-        if (_lastAt != 0 && Stopwatch.GetElapsedTime(_lastAt).TotalMilliseconds < 100) return _last;
-        return Native.GetCursorPos(out var p) ? (p.X, p.Y) : _last;
-    }
-
     private void MoveTo(IReadOnlyList<Display> all, int x, int y)
     {
         (x, y) = PointerMath.Clamp(all, x, y);
@@ -88,8 +79,6 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
         int vw = Math.Max(1, Native.GetSystemMetrics(78)), vh = Math.Max(1, Native.GetSystemMetrics(79));
         Mouse(Native.MouseMove | Native.Absolute | Native.VirtualDesk,
             PointerMath.Normalize(x, vx, vw), PointerMath.Normalize(y, vy, vh));
-        _last = (x, y);
-        _lastAt = Stopwatch.GetTimestamp();
     }
 
     public void Wheel(int vertical, int horizontal)

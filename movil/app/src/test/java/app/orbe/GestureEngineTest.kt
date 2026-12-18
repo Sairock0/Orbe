@@ -55,17 +55,6 @@ class GestureEngineTest {
         assertTrue("movido $x,$y", x > 30 && y > 15)
     }
 
-    @Test fun `despacio es preciso y deprisa llega lejos`() {
-        down(0, 0f, 0f); slide(100, 0.4f, 0f, Triple(0, 0f, 0f)); up(0)
-        val slow = x / 40
-        x = 0f
-        now += 1000
-        down(0, 0f, 0f); slide(20, 14f, 0f, Triple(0, 0f, 0f)); up(0)
-        val fast = x / 280
-        assertTrue("lento $slow", slow in 0.8f..1.1f)
-        assertTrue("rápido $fast", fast in 2f..3.4f)
-    }
-
     @Test fun `dos toques rapidos son doble clic`() {
         tap(); pause(80); tap()
         assertEquals(listOf("click l", "click l"), log)
@@ -148,5 +137,22 @@ class GestureEngineTest {
         assertEquals("l up @0", log.last())
         tap()
         assertEquals("click l", log.last())
+    }
+
+    @Test
+    fun la_ganancia_es_la_misma_despacio_y_deprisa() {
+        var fx = 50f
+        fun go(steps: Int, each: Float): Float {
+            val before = x
+            repeat(steps) { now += 10; fx += each; engine.move(listOf(Finger(0, fx, 50f)), now) }
+            return x - before
+        }
+        down(0, fx, 50f)
+        go(2, 10f) // Pasa el margen de arranque.
+        val slow = go(40, 1f)
+        val fast = go(2, 20f)
+        assertEquals(slow, fast, 0.01f)
+        assertEquals(40f * 1.5f, slow, 0.01f)
+        up(0)
     }
 }

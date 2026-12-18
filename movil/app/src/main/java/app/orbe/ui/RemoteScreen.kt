@@ -225,12 +225,15 @@ private fun Pad(model: MainViewModel, hints: Boolean, onUse: () -> Unit, modifie
 private fun PlaybackKeys(model: MainViewModel, each: Modifier) {
     val settings by model.settings.collectAsStateWithLifecycle()
     @Composable
-    fun media(key: String, icon: Int, name: Int, main: Boolean = false) = Key(
-        { model.client.key(key) }, each, icon = icon, description = stringResource(name), vibrate = settings.vibrate,
+    fun media(key: String, icon: Int, name: Int, main: Boolean = false, repeat: Boolean = false) = Key(
+        { model.client.key(key) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate,
         color = if (main) Tone.Accent else Tone.Key, ink = if (main) Tone.OnAccent else Tone.Ink,
     )
     media("prev", R.drawable.ic_prev, R.string.previous)
+    // Las flechas: Stremio, Netflix y VLC saltan 10 segundos con ellas (en Stremio, según Ajustes > Reproductor).
+    media("left", R.drawable.ic_back10, R.string.back10, repeat = true)
     media("play", R.drawable.ic_play_pause, R.string.play_pause, main = true)
+    media("right", R.drawable.ic_forward10, R.string.forward10, repeat = true)
     media("next", R.drawable.ic_next, R.string.next)
 }
 
