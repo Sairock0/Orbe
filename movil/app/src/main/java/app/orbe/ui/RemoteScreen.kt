@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -82,7 +83,7 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
                 when (tab) {
                     Tab.Control -> ControlTab(model, wide)
                     Tab.Media -> MediaTab(model, wide)
-                    Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize())
+                    Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize(), wide)
                     Tab.Settings -> SettingsTab(model, pc)
                 }
             }
@@ -237,7 +238,10 @@ private fun ControlTab(model: MainViewModel, wide: Boolean) {
 }
 
 @Composable
-private fun Pad(model: MainViewModel, hints: Boolean, onUse: () -> Unit, modifier: Modifier) {
+internal fun Pad(
+    model: MainViewModel, hints: Boolean, onUse: () -> Unit, modifier: Modifier,
+    lines: List<Int> = listOf(R.string.pad_hint_move, R.string.pad_hint_tap, R.string.pad_hint_two),
+) {
     val settings by model.settings.collectAsStateWithLifecycle()
     var touching by remember { mutableStateOf(false) }
     val description = stringResource(R.string.pad_description)
@@ -247,8 +251,8 @@ private fun Pad(model: MainViewModel, hints: Boolean, onUse: () -> Unit, modifie
     ) {
         AnimatedVisibility(hints, enter = fadeIn(), exit = fadeOut()) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(R.string.pad_hint_move, R.string.pad_hint_tap, R.string.pad_hint_two).forEach {
-                    Text(stringResource(it), color = Tone.Hint, fontSize = 15.sp)
+                lines.forEach {
+                    Text(stringResource(it), Modifier.padding(horizontal = 20.dp), color = Tone.Hint, fontSize = 15.sp, textAlign = TextAlign.Center)
                 }
             }
         }

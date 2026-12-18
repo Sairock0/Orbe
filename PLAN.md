@@ -12,7 +12,9 @@ Se marca `[x]` cuando está publicado en una versión.
 - [x] Touchpad: mover, clic, doble clic, arrastrar, desplazar con inercia, zoom, clic derecho y central
 - [x] Gestos de tres dedos: todas las ventanas, escritorio, cambiar de ventana
 - [x] Puntero con la velocidad y la aceleración de Windows, como un ratón (0.2.0); un tercio más rápido (0.4.0)
+- [x] Puntero a ritmo fijo aunque la Wi-Fi entregue el movimiento a golpes (0.4.1)
 - [x] Teclado: escribir, atajos, teclas especiales y de función
+- [x] Teclado ordenado por secciones, con todas las teclas a la vista (0.4.1)
 - [x] Botón "Ir a la TV" (la TV es el tercer monitor) y anillo que señala el puntero
 - [x] Vertical y horizontal, español e inglés, Android 7 o posterior
 - [x] Permiso del firewall solo para la red local, sin cambiar la red a "Privada"
@@ -25,6 +27,7 @@ Se marca `[x]` cuando está publicado en una versión.
 - [x] Atrasar y adelantar 10 segundos (0.2.0)
 - [x] Controles propios de cada programa: Stremio, YouTube, Netflix, Spotify en el navegador y VLC (0.4.0)
 - [x] Saber qué se está reproduciendo (título) y mostrarlo en el teléfono (0.4.0)
+- [x] Panel pequeño en Multimedia para elegir subtítulos y audio sin cambiar de pestaña; Subtítulos abre el menú en Stremio (0.4.1)
 - [ ] Confirmar con el PC real los atajos de cada programa
 - [ ] Después: Plex y Kodi
 

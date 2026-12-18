@@ -20,11 +20,12 @@ public static class Players
     private static Combo K(char letter, params ushort[] modifiers) => new(letter, modifiers);
 
     // Atajos comprobados en la documentación o el código de cada programa.
-    // Stremio: shortcuts.json de stremio-web (las flechas saltan 10 s por defecto; Mayús+N, siguiente episodio).
+    // Stremio: shortcuts.json de stremio-web (las flechas saltan 10 s por defecto; Mayús+N, siguiente episodio;
+    // S abre el menú de subtítulos, C solo los enciende y apaga).
     public static readonly Player Stremio = new("stremio", "Stremio", new Dictionary<string, Combo>
     {
         ["play"] = new(Space), ["back"] = new(Left), ["forward"] = new(Right), ["next"] = K('N', Shift),
-        ["fullscreen"] = K('F'), ["subtitles"] = K('C'), ["audio"] = K('A')
+        ["fullscreen"] = K('F'), ["subtitles"] = K('S'), ["audio"] = K('A')
     });
 
     // YouTube: J y L saltan 10 s (las flechas solo 5).
