@@ -16,3 +16,6 @@ movil/.idea/
 firma.properties
 # Archivos generados
 /salida/
+# Notas internas: no se publican
+CLAUDE.md
+PLAN.md

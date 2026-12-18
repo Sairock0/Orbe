@@ -65,16 +65,6 @@ Con el PC apagado o suspendido, en la lista de PC aparece ⏻ para encenderlo. P
 
 Los detalles están en [docs/PROTOCOLO.md](docs/PROTOCOLO.md).
 
-## Hoja de ruta
-
-- [x] Conexión, ratón, gestos, teclado, teclas multimedia, saltos de 10 segundos y salto a la TV
-- [x] Multimedia por programa: Stremio, YouTube, Netflix, Spotify y VLC
-- [ ] Plex y Kodi
-- [x] Apagar, reiniciar, suspender, bloquear y encender (Wake-on-LAN)
-- [ ] Archivos: navegar, abrir, descargar y subir
-- [ ] Ver y tocar la pantalla del PC
-- [ ] Instalador y avisos de versión nueva
-
 ## Compilar
 
 Hacen falta el SDK de .NET 10, un JDK 21 y el SDK de Android 36.
@@ -164,16 +154,6 @@ When the PC is off or asleep, a ⏻ appears next to it in the PC list to turn it
 - You can remove a phone at any time from the PC window.
 
 The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
-
-## Roadmap
-
-- [x] Connection, mouse, gestures, keyboard, media keys, 10-second skips and jump to TV
-- [x] Per-app media controls: Stremio, YouTube, Netflix, Spotify and VLC
-- [ ] Plex and Kodi
-- [x] Shut down, restart, sleep, lock and turn on (Wake-on-LAN)
-- [ ] Files: browse, open, download and upload
-- [ ] See and touch the PC screen
-- [ ] Installer and new-version notices
 
 ## Build
 
