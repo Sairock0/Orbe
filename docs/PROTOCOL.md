@@ -1,0 +1,78 @@
+# Orbe protocol, version 1
+
+[Español](PROTOCOLO.md) · **English**
+
+The PC listens on port **48620**, over TCP and UDP. Numbers are in network order (big-endian), and binary values inside text use unpadded base64url.
+
+## Pairing
+
+The QR contains `orbe://pair?v=1&id=…&n=…&h=…&p=…&f=…&t=…`
+
+| Field | Meaning |
+|---|---|
+| `id` | PC identifier (16 bytes) |
+| `n` | PC name |
+| `h` | Comma-separated IPv4 addresses |
+| `p` | Port |
+| `f` | SHA-256 of the PC's certificate |
+| `t` | One-time code (16 bytes). Expires after 5 minutes or when the window closes |
+
+The phone opens TLS 1.2 or 1.3 and **only accepts a certificate with fingerprint `f`**. No external certificate authorities are involved.
+
+## Commands (TCP over TLS)
+
+Each message: length `u32` (type + content), type `u8`, content. Type 1 is UTF-8 JSON; unknown types are ignored.
+
+The phone's first message is one of these. Until it is accepted, the PC obeys no command:
+
+```json
+{"t":"pair","v":1,"id":"<phone>","token":"<t from the QR>","name":"Samsung A52"}
+{"t":"auth","v":1,"id":"<phone>","secret":"<stored key>"}
+```
+
+The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `hello` carries `secret` (only when pairing), `pc`, `displays`, `cursor`, `udp` with the session identifier and the AES key, and `wake` (since 0.3.0): `mac` of the network card the phone talks to and `bcast`, its broadcast address, to turn the PC on with Wake-on-LAN. The PC stores only the SHA-256 of `secret`.
+
+| From the phone | Fields |
+|---|---|
+| `btn` | `b`: `l`, `r`, `m`; `a`: `click`, `down`, `up`; plus the totals |
+| `ptr` | Only the totals. Used if UDP doesn't get through |
+| `zoom` | `d`: steps |
+| `key` | `k`: key name; `m`: modifiers; `a`: `down` or `up` to hold |
+| `text` | `text`, `m` |
+| `jump` | `d`: monitor |
+| `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio` or `skip`. The PC translates it into the shortcut of the player in front (since 0.4.0). Also `volup`, `voldown` and `mute`: the program's own volume (Spotify, YouTube, Netflix, VLC) in the Windows volume mixer, or the master volume if it has none; the phone only sends them if they are listed in `can` (since 0.4.2) |
+| `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` or `signout` (since 0.3.0) |
+| `ping` | `n` |
+
+| From the PC | Fields |
+|---|---|
+| `pong` | `n`; `u`: last sequence received over UDP |
+| `udpok` | The first UDP packet arrived |
+| `cursor` | `d`: monitor the pointer is on |
+| `displays` | `list`: the display configuration changed |
+| `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` or empty), `name`, `can`: actions it understands, `title` and `artist` when known. Also sent in `hello` (since 0.4.0) |
+
+If the PC receives nothing for 12 seconds, it closes the session and releases anything that was held down.
+
+## Movement (UDP)
+
+**Accumulated totals** are sent, not steps. If a packet is lost, the next one carries everything that was missing; if one arrives late, it is discarded by its sequence. Clicks carry the same totals, so they never happen before the preceding movement.
+
+| Bytes | Contents |
+|---|---|
+| 0–3 | `O` `R`, version 1, type 1 |
+| 4–11 | Session |
+| 12–19 | Sequence. Serves as the nonce (preceded by 4 zero bytes) and always increases |
+| 20–35 | Encrypted: `x`, `y`, wheel `x`, wheel `y` (`i32`) |
+| 36–51 | AES-256-GCM tag, which also protects the header |
+
+`x` and `y` are in 1/64 of a mouse "count": the PC sends them to Windows as relative movement, so the Windows pointer speed and acceleration apply. On the wheel, 120 is one step. Totals wrap around on overflow.
+
+## Finding a PC whose address changed (UDP)
+
+The phone broadcasts `O R 1 2` + PC id + 8 random bytes. Only that PC replies, with `O R 1 3` + the same + port `u16`. The reply is not trusted on its own: the certificate is then checked as usual.
+
+## Turning the PC on
+
+The phone sends the Wake-on-LAN magic packet (6 `FF` bytes and the `mac` repeated 16 times) over UDP to ports 9 and 7,
+to `bcast`, to the broadcast address of its own Wi-Fi network and to `255.255.255.255`. It only works within the same network.

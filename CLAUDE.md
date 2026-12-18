@@ -47,7 +47,7 @@ En Git Bash, cargarlas antes con `. "$HOME/.orbe-herramientas/entorno.sh"`. `gh`
 - El puntero va por UDP como **totales acumulados**; los clics llevan esos totales para no adelantarse.
   El PC lo mueve de forma relativa para que Windows aplique su aceleración.
 - Un cambio de protocolo debe seguir funcionando con la versión anterior del otro lado
-  (los campos desconocidos se ignoran) y se documenta en `docs/PROTOCOLO.md`.
+  (los campos desconocidos se ignoran) y se documenta en `docs/PROTOCOLO.md` y en su versión inglesa `docs/PROTOCOL.md`.
 
 ## Probar sin molestar en el PC del dueño
 
@@ -65,3 +65,4 @@ En Git Bash, cargarlas antes con `. "$HOME/.orbe-herramientas/entorno.sh"`. `gh`
    `git -c credential.helper= -c credential.helper="!'<ruta de gh.exe>' auth git-credential" push`.
 3. `gh release create vX.Y.Z` como **borrador** con los dos archivos, comprobar las huellas SHA-256,
    y después `gh release edit --draft=false --latest`. Descargar sin sesión para confirmar.
+4. Notas de la versión, README y protocolo siempre en español y en inglés (la parte inglesa debajo, tras `---`).

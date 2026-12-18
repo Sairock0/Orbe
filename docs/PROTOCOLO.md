@@ -1,5 +1,7 @@
 # Protocolo de Orbe, versión 1
 
+**Español** · [English](PROTOCOL.md)
+
 El PC escucha en el puerto **48620**, por TCP y UDP. Los números van en orden de red (big-endian) y los binarios en texto usan base64url sin relleno.
 
 ## Emparejar
