@@ -28,7 +28,7 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
 
     private static readonly int InputSize = Marshal.SizeOf<Native.INPUT>();
     private readonly Lock _gate = new();
-    private double _restX, _restY;
+    private readonly PacedPointer _pointer = new((x, y) => Mouse(Native.MouseMove, x, y), Native.PointerAccelerated);
 
     /// <summary>Se lanza tras un salto de monitor, con la posición en píxeles físicos.</summary>
     public event Action<int, int, Display>? Jumped;
@@ -45,29 +45,15 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
     /// <summary>
     /// Mueve como un ratón de verdad: "tanto a la derecha", no "ve a tal punto". Así Windows aplica su propia
     /// velocidad y aceleración (Mejorar la precisión del puntero) y cruza monitores como con un ratón.
+    /// El movimiento sale a ritmo fijo aunque la Wi-Fi lo entregue a golpes.
     /// </summary>
-    public void MoveBy(double dx, double dy)
-    {
-        lock (_gate)
-        {
-            _restX += dx;
-            _restY += dy;
-            int stepX = (int)_restX, stepY = (int)_restY;
-            if (stepX == 0 && stepY == 0) return;
-            _restX -= stepX;
-            _restY -= stepY;
-            Mouse(Native.MouseMove, stepX, stepY);
-        }
-    }
+    public void MoveBy(double dx, double dy) => _pointer.Move(dx, dy);
 
     public void JumpTo(Display display)
     {
         var (x, y) = display.Center;
-        lock (_gate)
-        {
-            _restX = _restY = 0;
-            MoveTo(displays.All, x, y);
-        }
+        _pointer.Reset();
+        lock (_gate) MoveTo(displays.All, x, y);
         Jumped?.Invoke(x, y, display);
     }
 
@@ -87,16 +73,21 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
 
     public void Wheel(int vertical, int horizontal)
     {
+        _pointer.Flush();
         if (vertical != 0) Mouse(Native.WheelV, data: vertical);
         if (horizontal != 0) Mouse(Native.WheelH, data: horizontal);
     }
 
-    public void Button(MouseButton button, bool down) => Mouse(button switch
+    public void Button(MouseButton button, bool down)
     {
-        MouseButton.Left => down ? Native.LeftDown : Native.LeftUp,
-        MouseButton.Right => down ? Native.RightDown : Native.RightUp,
-        _ => down ? Native.MiddleDown : Native.MiddleUp
-    });
+        _pointer.Flush();
+        Mouse(button switch
+        {
+            MouseButton.Left => down ? Native.LeftDown : Native.LeftUp,
+            MouseButton.Right => down ? Native.RightDown : Native.RightUp,
+            _ => down ? Native.MiddleDown : Native.MiddleUp
+        });
+    }
 
     public void Key(ushort vk, bool down)
     {

@@ -1,12 +1,14 @@
 package app.orbe.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,7 +46,7 @@ private const val ANCHOR = "​"
 private fun blank() = TextFieldValue(ANCHOR, TextRange(1))
 
 @Composable
-fun KeyboardTab(model: MainViewModel, modifier: Modifier) {
+fun KeyboardTab(model: MainViewModel, modifier: Modifier, wide: Boolean) {
     val client = model.client
     var value by remember { mutableStateOf(blank()) }
     var held by remember { mutableStateOf(emptySet<String>()) }
@@ -83,53 +85,84 @@ fun KeyboardTab(model: MainViewModel, modifier: Modifier) {
         }
     }
 
-    val gap = Arrangement.spacedBy(8.dp)
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Tone.Key).padding(16.dp)) {
-            BasicTextField(
-                value, ::typed, Modifier.fillMaxWidth().heightIn(min = 44.dp, max = 110.dp).focusRequester(focus),
-                textStyle = TextStyle(Tone.Ink, 17.sp, lineHeight = 23.sp), cursorBrush = SolidColor(Tone.Accent),
-                decorationBox = { field ->
-                    if (value.text == ANCHOR) Text(stringResource(R.string.type_here), color = Tone.Soft, fontSize = 17.sp)
-                    field()
-                },
-            )
+    @Composable
+    fun Field() = Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Tone.Key).padding(16.dp)) {
+        BasicTextField(
+            value, ::typed, Modifier.fillMaxWidth().heightIn(min = 44.dp, max = 110.dp).focusRequester(focus),
+            textStyle = TextStyle(Tone.Ink, 17.sp, lineHeight = 23.sp), cursorBrush = SolidColor(Tone.Accent),
+            decorationBox = { field ->
+                if (value.text == ANCHOR) Text(stringResource(R.string.type_here), color = Tone.Soft, fontSize = 17.sp)
+                field()
+            },
+        )
+    }
+
+    @Composable
+    fun Basics() {
+        Section(R.string.kb_keys)
+        Keys {
+            Key({ press("esc") }, it, label = "Esc", padding = tight)
+            Key({ press("tab") }, it, label = "Tab", padding = tight)
+            Key({ press("delete") }, it, label = stringResource(R.string.key_del), padding = tight)
+            Key({ press("backspace") }, it, icon = R.drawable.ic_backspace, description = stringResource(R.string.key_backspace), repeat = true, padding = tight)
+            Key({ press("enter") }, it, icon = R.drawable.ic_enter, description = stringResource(R.string.key_enter), padding = tight)
         }
-        Strip {
-            Key({ press("esc") }, label = "Esc")
-            Key({ press("tab") }, label = "Tab")
+        Keys {
             listOf("ctrl" to "Ctrl", "alt" to "Alt", "shift" to "Shift", "win" to "Win").forEach { (key, name) ->
                 val on = key in held
                 Key(
-                    { held = if (on) held - key else held + key }, label = name,
+                    { held = if (on) held - key else held + key }, it, label = name, padding = tight,
                     color = if (on) Tone.Accent else Tone.Key, ink = if (on) Tone.OnAccent else Tone.Ink,
                 )
             }
-            Key({ press("enter") }, icon = R.drawable.ic_enter, description = stringResource(R.string.key_enter))
-            Key({ press("backspace") }, icon = R.drawable.ic_backspace, description = stringResource(R.string.key_backspace), repeat = true)
         }
-        Strip {
-            Key({ press("left") }, icon = R.drawable.ic_left, description = stringResource(R.string.key_left), repeat = true)
-            Key({ press("up") }, icon = R.drawable.ic_up, description = stringResource(R.string.key_up), repeat = true)
-            Key({ press("down") }, icon = R.drawable.ic_down, description = stringResource(R.string.key_down), repeat = true)
-            Key({ press("right") }, icon = R.drawable.ic_right, description = stringResource(R.string.key_right), repeat = true)
-            listOf("home" to "Home", "end" to "End", "pgup" to "PgUp", "pgdn" to "PgDn", "delete" to "Del").forEach { (key, name) ->
-                Key({ press(key) }, label = name)
-            }
+        Section(R.string.kb_navigation)
+        Keys {
+            Key({ press("home") }, it, label = stringResource(R.string.key_home), padding = tight)
+            Key({ press("up") }, it, icon = R.drawable.ic_up, description = stringResource(R.string.key_up), repeat = true, padding = tight)
+            Key({ press("end") }, it, label = stringResource(R.string.key_end), padding = tight)
+            Key({ press("pgup") }, it, label = stringResource(R.string.key_pgup), padding = tight)
         }
-        FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-            Key({ press("f11") }, label = stringResource(R.string.fullscreen))
-            Key({ press("c", "ctrl") }, label = stringResource(R.string.copy))
-            Key({ press("v", "ctrl") }, label = stringResource(R.string.paste))
-            Key({ press("z", "ctrl") }, label = stringResource(R.string.undo))
-            Key({ press("tab", "alt") }, label = stringResource(R.string.switch_window))
-            Key({ press("d", "win") }, label = stringResource(R.string.show_desktop))
-            Key({ press("f4", "alt") }, label = stringResource(R.string.close_window))
+        Keys {
+            Key({ press("left") }, it, icon = R.drawable.ic_left, description = stringResource(R.string.key_left), repeat = true, padding = tight)
+            Key({ press("down") }, it, icon = R.drawable.ic_down, description = stringResource(R.string.key_down), repeat = true, padding = tight)
+            Key({ press("right") }, it, icon = R.drawable.ic_right, description = stringResource(R.string.key_right), repeat = true, padding = tight)
+            Key({ press("pgdn") }, it, label = stringResource(R.string.key_pgdn), padding = tight)
         }
-        Strip { for (n in 1..12) Key({ press("f$n") }, label = "F$n") }
+    }
+
+    @Composable
+    fun Shortcuts() {
+        Section(R.string.kb_shortcuts)
+        listOf(
+            listOf(R.string.copy to { press("c", "ctrl") }, R.string.paste to { press("v", "ctrl") }),
+            listOf(R.string.undo to { press("z", "ctrl") }, R.string.select_all to { press("a", "ctrl") }),
+            listOf(R.string.switch_window to { press("tab", "alt") }, R.string.show_desktop to { press("d", "win") }),
+            listOf(R.string.fullscreen to { press("f11") }, R.string.close_window to { press("f4", "alt") }),
+        ).forEach { row -> Keys { row.forEach { (name, action) -> Key(action, it, label = stringResource(name), padding = tight) } } }
+        Section(R.string.kb_function)
+        (1..12).chunked(6).forEach { row -> Keys { row.forEach { n -> Key({ press("f$n") }, it, label = "F$n", padding = tight) } } }
+    }
+
+    if (wide) {
+        Row(modifier, Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), gap) { Field(); Basics() }
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), gap) { Shortcuts() }
+        }
+    } else {
+        Column(modifier.verticalScroll(rememberScrollState()), gap) { Field(); Basics(); Shortcuts() }
     }
 }
 
+private val gap = Arrangement.spacedBy(8.dp)
+private val tight = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+
+/** Fila de teclas del mismo ancho: todas a la vista, sin desplazar de lado. */
 @Composable
-private fun Strip(content: @Composable RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), content = content)
+private fun Keys(content: @Composable RowScope.(Modifier) -> Unit) =
+    Row(Modifier.fillMaxWidth().height(50.dp), gap) { content(Modifier.weight(1f).fillMaxHeight()) }
+
+@Composable
+private fun Section(title: Int) = Text(
+    stringResource(title), Modifier.padding(start = 4.dp, top = 8.dp), color = Tone.Soft, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+)

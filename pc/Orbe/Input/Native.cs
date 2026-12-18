@@ -59,6 +59,15 @@ internal static class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfoW(nint monitor, ref MONITORINFOEX info);
     [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
 
+    [DllImport("user32.dll")] private static extern bool SystemParametersInfoW(uint action, uint param, int[] value, uint winIni);
+
+    /// <summary>"Mejorar la precisión del puntero" activado.</summary>
+    public static bool PointerAccelerated()
+    {
+        var mouse = new int[3];
+        return SystemParametersInfoW(0x0003, 0, mouse, 0) && mouse[2] != 0; // SPI_GETMOUSE
+    }
+
     [DllImport("user32.dll")] public static extern int GetWindowLongW(nint hwnd, int index);
     [DllImport("user32.dll")] public static extern int SetWindowLongW(nint hwnd, int index, int value);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);

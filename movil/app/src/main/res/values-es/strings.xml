@@ -94,4 +94,15 @@
     <string name="media_subtitles">Subtítulos</string>
     <string name="media_audio">Audio</string>
     <string name="media_skip">Saltar intro</string>
+    <string name="kb_keys">Teclas</string>
+    <string name="kb_navigation">Moverse</string>
+    <string name="kb_shortcuts">Atajos</string>
+    <string name="kb_function">Teclas de función</string>
+    <string name="select_all">Seleccionar todo</string>
+    <string name="key_home">Inicio</string>
+    <string name="key_end">Fin</string>
+    <string name="key_pgup">RePág</string>
+    <string name="key_pgdn">AvPág</string>
+    <string name="key_del">Supr</string>
+    <string name="media_pad_hint">Desliza para mover el ratón y toca para hacer clic: sirve para elegir subtítulos o audio</string>
 </resources>
