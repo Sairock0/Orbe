@@ -8,6 +8,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Orbe.Input;
+using Orbe.Media;
 using Orbe.Platform;
 using Orbe.Security;
 
@@ -119,6 +120,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             ["udp"] = new JsonObject { ["sid"] = Id.ToString("x16"), ["key"] = AppConfig.Encode(_key) },
             ["displays"] = server.DisplaysJson(),
             ["cursor"] = server.Input.CurrentDisplay?.Id,
+            ["media"] = server.Media.Read().ToJson(),
             ["wake"] = (tcp.Client.LocalEndPoint as IPEndPoint)?.Address is { } local ? WakeInfo.For(local) : null
         });
     }
@@ -157,6 +159,11 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 break;
             case "text":
                 if (m.Text("text") is { Length: > 0 and <= 4096 } text) _input.Type(text, Modifiers(m));
+                break;
+            case "media":
+                // Se mira el programa de delante en el momento de pulsar, no el último que se avisó.
+                if (m.Text("a") is { } what && server.Media.Foreground().Keys.TryGetValue(what, out var combo))
+                    _input.Press(combo.Key, combo.Modifiers);
                 break;
             case "power":
                 if (m.Text("a") is { } action && Power.Actions.Contains(action)) server.Input.Power(action);

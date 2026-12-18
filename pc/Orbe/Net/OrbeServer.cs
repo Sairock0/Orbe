@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
 using Orbe.Input;
+using Orbe.Media;
 using Orbe.Platform;
 using Orbe.Security;
 
@@ -23,13 +24,16 @@ public sealed class OrbeServer : IDisposable
     private readonly TcpListener _tcp;
     private readonly Socket _udp;
     private readonly byte[] _pcId;
-    private Timer? _cursorTimer;
-    private string? _cursorDisplay;
+    private Timer? _cursorTimer, _mediaTimer;
+    private string? _cursorDisplay, _mediaSent;
+    private int _mediaBusy;
     private int _connections;
 
-    public OrbeServer(AppConfig config, X509Certificate2 certificate, IInputSink input, IDisplayMap displays, int port = DefaultPort, IPAddress? bind = null)
+    public OrbeServer(AppConfig config, X509Certificate2 certificate, IInputSink input, IDisplayMap displays, int port = DefaultPort, IPAddress? bind = null,
+        IMediaWatcher? media = null)
     {
         (Config, _certificate, Input, Displays) = (config, certificate, input, displays);
+        Media = media ?? new MediaWatcher();
         _ = AppConfig.TryDecode(config.PcId, out _pcId);
         _tcp = new TcpListener(bind ?? IPAddress.Any, port);
         _tcp.Start();
@@ -45,6 +49,7 @@ public sealed class OrbeServer : IDisposable
     public int Port { get; }
     internal IInputSink Input { get; }
     internal IDisplayMap Displays { get; }
+    internal IMediaWatcher Media { get; }
 
     /// <summary>Cambió la lista de teléfonos emparejados o conectados.</summary>
     public event Action? Changed;
@@ -58,6 +63,7 @@ public sealed class OrbeServer : IDisposable
         // La red va por su cuenta, nunca por el hilo de la ventana: si la ventana se atasca, el teléfono sigue atendido.
         _ = Task.Run(AcceptAsync);
         _cursorTimer = new Timer(_ => CheckCursor(), null, 300, 300);
+        _mediaTimer = new Timer(_ => CheckMedia(), null, 500, 500);
         Displays.Changed += SendDisplays;
     }
 
@@ -195,6 +201,28 @@ public sealed class OrbeServer : IDisposable
         foreach (var s in _sessions.Values) s.Send(message);
     }
 
+    /// <summary>Avisa a los teléfonos cuando cambia el reproductor de delante o lo que suena.</summary>
+    private void CheckMedia()
+    {
+        if (_sessions.IsEmpty || Interlocked.Exchange(ref _mediaBusy, 1) != 0) return;
+        try
+        {
+            var message = Media.Read().ToJson();
+            var text = message.ToJsonString();
+            if (text == _mediaSent) return;
+            _mediaSent = text;
+            foreach (var s in _sessions.Values) s.Send(message);
+        }
+        catch (Exception e)
+        {
+            Log.Error("Fallo al mirar el reproductor", e);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _mediaBusy, 0);
+        }
+    }
+
     private void CheckCursor()
     {
         if (_sessions.IsEmpty || Input.CurrentDisplay?.Id is not { } id || id == _cursorDisplay) return;
@@ -218,6 +246,7 @@ public sealed class OrbeServer : IDisposable
         _stop.Cancel();
         Displays.Changed -= SendDisplays;
         _cursorTimer?.Dispose();
+        _mediaTimer?.Dispose();
         _tcp.Dispose();
         _udp.Dispose();
         foreach (var s in _sessions.Values) s.Dispose();

@@ -38,6 +38,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `key` | `k`: nombre de la tecla; `m`: modificadores; `a`: `down` o `up` para mantener |
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
+| `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio` o `skip`. El PC la traduce al atajo del reproductor de delante (desde 0.4.0) |
 | `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` o `signout` (desde 0.3.0) |
 | `ping` | `n` |
 
@@ -47,6 +48,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `udpok` | Llegó el primer paquete UDP |
 | `cursor` | `d`: monitor donde está el puntero |
 | `displays` | `list`: cambió la configuración de pantallas |
+| `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` o vacío), `name`, `can`: acciones que entiende, `title` y `artist` si se saben. También va en el `hello` (desde 0.4.0) |
 
 Si el PC no recibe nada en 12 segundos, cierra la sesión y suelta lo que estuviera pulsado.
 

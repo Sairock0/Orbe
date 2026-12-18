@@ -48,11 +48,14 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private val _screens = MutableStateFlow<List<Screen>>(emptyList())
     private val _cursor = MutableStateFlow<String?>(null)
     private val _latency = MutableStateFlow<Int?>(null)
+    private val _media = MutableStateFlow<Media?>(null)
     val link: StateFlow<Link> = _link.asStateFlow()
     val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
     /** Monitor donde está ahora el puntero. */
     val cursor: StateFlow<String?> = _cursor.asStateFlow()
     val latency: StateFlow<Int?> = _latency.asStateFlow()
+    /** Null si el PC es anterior a 0.4.0 y no lo dice. */
+    val media: StateFlow<Media?> = _media.asStateFlow()
 
     private var attempt: Attempt? = null
     @Volatile private var session: Session? = null
@@ -115,6 +118,16 @@ class OrbeClient(context: Context, private val store: PcStore) {
     fun text(text: String, modifiers: Set<String> = emptySet()) =
         text.chunked(1000).forEach { part -> send("text") { put("text", part).put("m", JSONArray(modifiers.toList())) } }
     fun jump(screen: String) = send("jump") { put("d", screen) }
+
+    /** El PC traduce la acción a los atajos del reproductor de delante. Con un PC antiguo, teclas multimedia y flechas. */
+    fun media(action: String) {
+        if (_media.value != null) return send("media") { put("a", action) }
+        when (action) {
+            "play", "prev", "next" -> key(action)
+            "back" -> key("left")
+            "forward" -> key("right")
+        }
+    }
 
     /** [action]: "lock", "screen", "sleep", "restart", "shutdown" o "signout". */
     fun power(action: String) {
@@ -247,14 +260,22 @@ class OrbeClient(context: Context, private val store: PcStore) {
             store.lastPc = pc.id
             _screens.value = readScreens(m.getJSONArray("displays"))
             _cursor.value = if (m.isNull("cursor")) null else m.getString("cursor")
+            _media.value = m.optJSONObject("media")?.let(::readMedia)
         }
 
         private fun onMessage(m: JSONObject) {
             when (m.optString("t")) {
                 "displays" -> _screens.value = readScreens(m.getJSONArray("list"))
                 "cursor" -> _cursor.value = m.optString("d")
+                "media" -> _media.value = readMedia(m)
             }
         }
+    }
+
+    private fun readMedia(o: JSONObject): Media {
+        val can = o.optJSONArray("can") ?: JSONArray()
+        fun text(name: String) = if (o.isNull(name)) null else o.optString(name).ifBlank { null }
+        return Media(o.optString("app"), o.optString("name"), (0 until can.length()).map(can::getString).toSet(), text("title"), text("artist"))
     }
 
     private fun readScreens(list: JSONArray) = (0 until list.length()).map {

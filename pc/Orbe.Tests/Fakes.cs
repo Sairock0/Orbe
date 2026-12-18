@@ -1,4 +1,5 @@
 using Orbe.Input;
+using Orbe.Media;
 
 namespace Orbe.Tests;
 
@@ -31,4 +32,13 @@ public sealed class FakeDisplays : IDisplayMap
     public IReadOnlyList<Display> All { get; } = [Tv, Side, Main];
     public event Action? Changed;
     public void RaiseChanged() => Changed?.Invoke();
+}
+
+/// <summary>Un reproductor fijo delante, sin mirar el PC de verdad.</summary>
+public sealed class FakeMedia : IMediaWatcher
+{
+    public Player Player = Players.Other;
+    public string? Title;
+    public Player Foreground() => Player;
+    public MediaState Read() => new(Player, Title, null);
 }

@@ -243,7 +243,7 @@ class GestureEngine(private val out: PadOutput) {
     private companion object {
         const val NEVER = -100_000L
         /** Cuentas de ratón por dp de dedo, antes de la aceleración de Windows. */
-        const val MOVE_GAIN = 1.5f
+        const val MOVE_GAIN = 2f
         const val DOUBLE_TAP = 280L
         const val HOLD_TO_DRAG = 180L
         const val WINDOWS_DOUBLE_CLICK = 510L

@@ -48,6 +48,8 @@ object Tone {
     val Ink = Color(0xFFD9DEEA)
     val Soft = Color(0xFFAAB3C7)
     val Hint = Color(0xFFC3CFE4)
+    /** Botón sin efecto en el programa de delante. */
+    val Off = Color(0xFF5A6378)
     val Accent = Color(0xFF8FB8D8)
     val OnAccent = Color(0xFF10263A)
     val Good = Color(0xFF8CCBA6)

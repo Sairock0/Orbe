@@ -86,4 +86,12 @@
     <string name="waking">Turning on %1$s…</string>
     <string name="waking_body">It can take a minute. Orbe must start with Windows.</string>
     <string name="power_confirm_yes">Yes</string>
+    <string name="tab_media">Media</string>
+    <string name="media_any">Media</string>
+    <string name="media_any_body">Open Stremio, YouTube, Netflix, Spotify or VLC on the PC: the buttons adapt to the program in front.</string>
+    <string name="media_unknown_title">Playing</string>
+    <string name="media_fullscreen">Full screen</string>
+    <string name="media_subtitles">Subtitles</string>
+    <string name="media_audio">Audio</string>
+    <string name="media_skip">Skip intro</string>
 </resources>
