@@ -24,7 +24,7 @@ class Finger(val id: Int, val x: Float, val y: Float)
  * para poder probarlo entero.
  */
 class GestureEngine(private val out: PadOutput) {
-    var speed = 1.2f
+    var speed = 1f
 
     private enum class Mode { None, Move, Drag, Two, Scroll, Zoom, Three, Done }
 
@@ -35,7 +35,6 @@ class GestureEngine(private val out: PadOutput) {
     private var startX = 0f
     private var startY = 0f
     private var lastTime = 0L
-    private var velocity = 0f
     private var startSpread = 0f
     private var zoomSpread = 0f
     private var anchorX = 0f
@@ -69,7 +68,6 @@ class GestureEngine(private val out: PadOutput) {
             startTime = now
             lastTime = now
             maxFingers = 0
-            velocity = 0f
             flingX = 0f
             flingY = 0f
             startX = f.x
@@ -103,9 +101,6 @@ class GestureEngine(private val out: PadOutput) {
         val dy = centerY() - oldY
         val dt = (now - lastTime).coerceAtLeast(1)
         lastTime = now
-        val distance = hypot(dx, dy)
-        // Media móvil de la velocidad: evita tirones por la imprecisión del panel.
-        velocity += (distance / dt - velocity) * 0.35f
 
         when (mode) {
             Mode.None -> if (last.size == 1) {
@@ -155,8 +150,9 @@ class GestureEngine(private val out: PadOutput) {
 
     private fun emitMove(dx: Float, dy: Float, now: Long) {
         if (mode == Mode.Move && last.size > 1) return
-        // Despacio, precisión; deprisa, más recorrido por cada centímetro de dedo.
-        val gain = speed * (1f + 2.4f * ((velocity - 0.06f) / 1.1f).coerceIn(0f, 1f))
+        // Ganancia fija: la aceleración la aplica Windows, como con un ratón. Una curva propia encima
+        // cambiaría la ganancia a mitad de gesto y se notaría como retraso y luego salto.
+        val gain = speed * MOVE_GAIN
         if (mode == Mode.Drag && !pressed) {
             bufferedX += dx * gain
             bufferedY += dy * gain
@@ -246,6 +242,8 @@ class GestureEngine(private val out: PadOutput) {
 
     private companion object {
         const val NEVER = -100_000L
+        /** Cuentas de ratón por dp de dedo, antes de la aceleración de Windows. */
+        const val MOVE_GAIN = 1.5f
         const val DOUBLE_TAP = 280L
         const val HOLD_TO_DRAG = 180L
         const val WINDOWS_DOUBLE_CLICK = 510L
