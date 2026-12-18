@@ -59,6 +59,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         client.connect(pc)
     }
 
+    fun wake(pc: Pc) {
+        _badCode.value = false
+        client.wake(pc)
+    }
+
     fun forget(pc: Pc) {
         store.remove(pc.id)
         if (store.lastPc == pc.id) store.lastPc = null

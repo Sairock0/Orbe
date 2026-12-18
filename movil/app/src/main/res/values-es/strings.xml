@@ -71,4 +71,19 @@
     <string name="latency">Respuesta: %1$d ms</string>
     <string name="connected">Conectado</string>
     <string name="gestures_list">Un dedo: mover. Toque: clic.\nToca dos veces y deja el dedo puesto: arrastrar.\nDos dedos: desplazar. Toque con dos: clic derecho.\nPellizcar: zoom. Toque con tres: clic central.\nTres dedos arriba: todas las ventanas. Abajo: escritorio. A los lados: cambiar de ventana.</string>
+    <string name="power">Encendido</string>
+    <string name="power_lock">Bloquear</string>
+    <string name="power_screen">Apagar la pantalla</string>
+    <string name="power_sleep">Suspender</string>
+    <string name="power_restart">Reiniciar</string>
+    <string name="power_shutdown">Apagar</string>
+    <string name="power_signout">Cerrar sesión</string>
+    <string name="power_question_restart">¿Reiniciar %1$s?</string>
+    <string name="power_question_shutdown">¿Apagar %1$s?</string>
+    <string name="power_question_signout">¿Cerrar la sesión de %1$s?</string>
+    <string name="power_body">Se cerrarán los programas abiertos. Si alguno tiene algo sin guardar, Windows te preguntará en el PC.</string>
+    <string name="wake">Encender %1$s</string>
+    <string name="waking">Encendiendo %1$s…</string>
+    <string name="waking_body">Puede tardar un minuto. Orbe debe abrirse al iniciar Windows.</string>
+    <string name="power_confirm_yes">Sí</string>
 </resources>

@@ -109,6 +109,7 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @C
     val screens by model.client.screens.collectAsStateWithLifecycle()
     val cursor by model.client.cursor.collectAsStateWithLifecycle()
     var choosing by remember { mutableStateOf(false) }
+    var power by remember { mutableStateOf(false) }
     val tv = screens.find { it.id == pc.tv } ?: screens.find { it.tv }
 
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
@@ -130,13 +131,58 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @C
                 iconSize = 22.dp, color = if (onTv) Tone.KeyOn else Tone.Key,
             )
         }
+        Key({ power = true }, icon = R.drawable.ic_power, description = stringResource(R.string.power), iconSize = 22.dp)
         tabs()
+    }
+    if (power) PowerMenu(pc.name, onDismiss = { power = false }) {
+        power = false
+        model.client.power(it)
     }
     if (choosing) TvPicker(screens, onDismiss = { choosing = false }) {
         choosing = false
         model.client.setTv(it.id)
         model.client.jump(it.id)
     }
+}
+
+/** Bloquear, suspender, apagar… Lo que cierra programas pide confirmación. */
+@Composable
+private fun PowerMenu(name: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    var asking by remember { mutableStateOf<String?>(null) }
+    val question = when (asking) {
+        "restart" -> R.string.power_question_restart
+        "shutdown" -> R.string.power_question_shutdown
+        "signout" -> R.string.power_question_signout
+        else -> null
+    }
+    if (question != null) AlertDialog(
+        onDismissRequest = onDismiss, containerColor = Tone.Key,
+        title = { Text(stringResource(question, name)) },
+        text = { Text(stringResource(R.string.power_body)) },
+        confirmButton = { TextButton({ onPick(asking!!) }) { Text(stringResource(R.string.power_confirm_yes)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) else AlertDialog(
+        onDismissRequest = onDismiss, containerColor = Tone.Key,
+        title = { Text(stringResource(R.string.power)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    Triple("lock", R.drawable.ic_lock, R.string.power_lock),
+                    Triple("screen", R.drawable.ic_screen_off, R.string.power_screen),
+                    Triple("sleep", R.drawable.ic_sleep, R.string.power_sleep),
+                    Triple("restart", R.drawable.ic_restart, R.string.power_restart),
+                    Triple("shutdown", R.drawable.ic_power, R.string.power_shutdown),
+                    Triple("signout", R.drawable.ic_signout, R.string.power_signout),
+                ).forEach { (action, icon, label) ->
+                    Key(
+                        { if (action in setOf("restart", "shutdown", "signout")) asking = action else onPick(action) },
+                        Modifier.fillMaxWidth(), icon = icon, label = stringResource(label), color = Tone.KeyOn, iconSize = 22.dp,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
@@ -117,7 +118,8 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             ["pc"] = new JsonObject { ["id"] = server.Config.PcId, ["name"] = AppConfig.PcName },
             ["udp"] = new JsonObject { ["sid"] = Id.ToString("x16"), ["key"] = AppConfig.Encode(_key) },
             ["displays"] = server.DisplaysJson(),
-            ["cursor"] = server.Input.CurrentDisplay?.Id
+            ["cursor"] = server.Input.CurrentDisplay?.Id,
+            ["wake"] = (tcp.Client.LocalEndPoint as IPEndPoint)?.Address is { } local ? WakeInfo.For(local) : null
         });
     }
 
@@ -155,6 +157,9 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 break;
             case "text":
                 if (m.Text("text") is { Length: > 0 and <= 4096 } text) _input.Type(text, Modifiers(m));
+                break;
+            case "power":
+                if (m.Text("a") is { } action && Power.Actions.Contains(action)) server.Input.Power(action);
                 break;
             case "jump":
                 var id = m.Text("d");

@@ -28,7 +28,8 @@ enum class Failure { Unreachable, Token, Removed, Identity, Version }
 
 sealed interface Link {
     data object Idle : Link
-    data class Connecting(val name: String, val again: Boolean) : Link
+    /** [waking]: se acaba de pedir al PC que se encienda; se espera más antes de rendirse. */
+    data class Connecting(val name: String, val again: Boolean, val waking: Boolean = false) : Link
     data class Online(val pc: Pc) : Link
     data class Failed(val name: String, val why: Failure) : Link
 }
@@ -58,14 +59,18 @@ class OrbeClient(context: Context, private val store: PcStore) {
 
     fun connect(pc: Pc) = start(pc, null)
 
-    fun pair(link: PairingLink) =
-        start(Pc(link.pcId, link.name, link.hosts, link.port, link.fingerprint, "", store.all().find { it.id == link.pcId }?.tv), link.token)
+    /** Enciende el PC desde la red (Wake-on-LAN) y espera a que arranque. */
+    fun wake(pc: Pc) = start(pc, null, waking = true)
+
+    fun pair(link: PairingLink) = store.all().find { it.id == link.pcId }.let { known ->
+        start(Pc(link.pcId, link.name, link.hosts, link.port, link.fingerprint, "", known?.tv, known?.mac, known?.broadcast), link.token)
+    }
 
     @Synchronized
-    private fun start(pc: Pc, token: String?) {
+    private fun start(pc: Pc, token: String?, waking: Boolean = false) {
         stopCurrent()
-        _link.value = Link.Connecting(pc.name, again = false)
-        attempt = Attempt(pc, token)
+        _link.value = Link.Connecting(pc.name, again = false, waking = waking)
+        attempt = Attempt(pc, token, waking)
     }
 
     @Synchronized
@@ -111,8 +116,23 @@ class OrbeClient(context: Context, private val store: PcStore) {
         text.chunked(1000).forEach { part -> send("text") { put("text", part).put("m", JSONArray(modifiers.toList())) } }
     fun jump(screen: String) = send("jump") { put("d", screen) }
 
+    /** [action]: "lock", "screen", "sleep", "restart", "shutdown" o "signout". */
+    fun power(action: String) {
+        val pc = (_link.value as? Link.Online)?.pc ?: return
+        send("power") { put("a", action) }
+        if (action !in setOf("sleep", "restart", "shutdown", "signout")) return
+        // Se deja un momento para que la orden salga; luego se espera al reinicio o se vuelve a la lista de PC.
+        val current = attempt
+        scope.launch {
+            delay(1500)
+            synchronized(this@OrbeClient) {
+                if (attempt !== current) return@launch // Mientras tanto se eligió otro PC o se desconectó.
+                if (action == "restart") start(pc, null, waking = true) else disconnect()
+            }
+        }
+    }
     /** Una conexión y sus reintentos. Al pararla se cierran sus sockets, que es lo que despierta a los hilos bloqueados. */
-    private inner class Attempt(private var pc: Pc, private var token: String?) {
+    private inner class Attempt(private var pc: Pc, private var token: String?, private val waking: Boolean) {
         private val open = HashSet<Closeable>()
         private var stopped = false
         private val job: Job = scope.launch { keepConnected() }
@@ -135,7 +155,13 @@ class OrbeClient(context: Context, private val store: PcStore) {
 
         private fun publish(link: Link) = synchronized(this@OrbeClient) { if (!stopped) _link.value = link }
 
+        private fun sendWake() {
+            val mac = pc.mac ?: return
+            scope.launch { runCatching { network.wake(mac, pc.broadcast) } }
+        }
+
         private suspend fun keepConnected() {
+            if (waking) sendWake()
             var failures = 0
             var wasOnline = false
             while (currentCoroutineContext().isActive) {
@@ -168,8 +194,10 @@ class OrbeClient(context: Context, private val store: PcStore) {
                     closeAll()
                 }
                 failures++
-                if (failures >= if (wasOnline) 20 else 2) return publish(Link.Failed(pc.name, Failure.Unreachable))
-                publish(Link.Connecting(pc.name, again = wasOnline))
+                // Un PC que arranca tarda en tener Orbe abierto: hasta unos tres minutos.
+                if (failures >= if (wasOnline) 20 else if (waking) 60 else 2) return publish(Link.Failed(pc.name, Failure.Unreachable))
+                if (waking && !wasOnline && failures % 8 == 0) sendWake()
+                publish(Link.Connecting(pc.name, again = wasOnline, waking = waking && !wasOnline))
                 delay((250L * failures).coerceAtMost(3000))
             }
         }
@@ -209,7 +237,11 @@ class OrbeClient(context: Context, private val store: PcStore) {
 
         private fun welcome(m: JSONObject) {
             val secret = if (m.isNull("secret")) pc.secret else m.getString("secret")
-            pc = pc.copy(secret = secret, name = m.getJSONObject("pc").getString("name"), tv = store.all().find { it.id == pc.id }?.tv ?: pc.tv)
+            val wake = m.optJSONObject("wake")
+            pc = pc.copy(
+                secret = secret, name = m.getJSONObject("pc").getString("name"), tv = store.all().find { it.id == pc.id }?.tv ?: pc.tv,
+                mac = wake?.optString("mac")?.ifEmpty { null } ?: pc.mac, broadcast = wake?.optString("bcast")?.ifEmpty { null } ?: pc.broadcast,
+            )
             token = null
             store.save(pc)
             store.lastPc = pc.id
