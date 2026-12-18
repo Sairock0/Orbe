@@ -88,13 +88,13 @@ private fun HomeScreen(model: MainViewModel, link: Link) {
     ) {
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
             if (link is Link.Connecting) {
-                Connecting(link.name) { model.client.disconnect() }
+                Connecting(link.name, link.waking) { model.client.disconnect() }
             } else {
                 if (pcs.isEmpty()) Welcome() else {
                     Title(stringResource(R.string.your_pcs))
                     Spacer(Modifier.height(16.dp))
                     pcs.forEach { pc ->
-                        PcRow(pc, onOpen = { model.connect(pc) }, onRemove = { removing = pc })
+                        PcRow(pc, onOpen = { model.connect(pc) }, onWake = { model.wake(pc) }, onRemove = { removing = pc })
                         Spacer(Modifier.height(10.dp))
                     }
                 }
@@ -139,17 +139,21 @@ private fun failureText(link: Link.Failed) = when (link.why) {
 }
 
 @Composable
-private fun Connecting(name: String, onCancel: () -> Unit) {
+private fun Connecting(name: String, waking: Boolean, onCancel: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-        Text(stringResource(R.string.connecting, name), color = Tone.Ink, fontSize = 18.sp)
+        Text(stringResource(if (waking) R.string.waking else R.string.connecting, name), color = Tone.Ink, fontSize = 18.sp)
+    }
+    if (waking) {
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.waking_body), color = Tone.Soft, fontSize = 15.sp, lineHeight = 21.sp)
     }
     Spacer(Modifier.height(24.dp))
     Key(onCancel, label = stringResource(R.string.cancel))
 }
 
 @Composable
-private fun PcRow(pc: Pc, onOpen: () -> Unit, onRemove: () -> Unit) {
+private fun PcRow(pc: Pc, onOpen: () -> Unit, onWake: () -> Unit, onRemove: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Tone.Key).clickable(onClick = onOpen)
             .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
@@ -159,6 +163,11 @@ private fun PcRow(pc: Pc, onOpen: () -> Unit, onRemove: () -> Unit) {
         Text(
             pc.name, Modifier.weight(1f).padding(horizontal = 14.dp), color = Tone.Ink, fontSize = 17.sp,
             fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        // Solo si el PC nos dio su dirección física (Orbe 0.3 o posterior).
+        if (pc.mac != null) Key(
+            onWake, icon = R.drawable.ic_power, description = stringResource(R.string.wake, pc.name),
+            color = Color.Transparent, ink = Tone.Accent, iconSize = 22.dp,
         )
         Key(
             onRemove, icon = R.drawable.ic_close, description = stringResource(R.string.forget_question, pc.name),

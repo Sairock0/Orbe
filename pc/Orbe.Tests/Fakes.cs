@@ -19,6 +19,7 @@ public sealed class RecordingInput : IInputSink
     public (ushort Vk, bool Shift)? KeyFor(char c) => c == '€' ? null : (char.ToUpperInvariant(c), char.IsAsciiLetterUpper(c));
     public void JumpTo(Display display) { CurrentDisplay = display; Add($"jump {display.Name}"); }
     public Display? CurrentDisplay { get; set; }
+    public void Power(string action) => Add($"power {action}");
 }
 
 public sealed class FakeDisplays : IDisplayMap

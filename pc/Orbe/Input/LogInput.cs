@@ -20,5 +20,6 @@ public sealed class LogInput(string path, IDisplayMap displays) : IInputSink
     public (ushort Vk, bool Shift)? KeyFor(char c) => char.IsAsciiLetterOrDigit(c) ? (char.ToUpperInvariant(c), char.IsAsciiLetterUpper(c)) : null;
     public void JumpTo(Display display) { _display = display; Log($"jump {display.Name}"); }
     public Display? CurrentDisplay => _display;
+    public void Power(string action) => Log($"power {action}");
 }
 #endif

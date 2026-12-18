@@ -71,4 +71,19 @@
     <string name="latency">Response time: %1$d ms</string>
     <string name="connected">Connected</string>
     <string name="gestures_list">One finger: move. Tap: click.\nTap twice and keep the finger down: drag.\nTwo fingers: scroll. Two-finger tap: right-click.\nPinch: zoom. Three-finger tap: middle click.\nThree fingers up: all windows. Down: desktop. Sideways: switch window.</string>
+    <string name="power">Power</string>
+    <string name="power_lock">Lock</string>
+    <string name="power_screen">Turn off screen</string>
+    <string name="power_sleep">Sleep</string>
+    <string name="power_restart">Restart</string>
+    <string name="power_shutdown">Shut down</string>
+    <string name="power_signout">Sign out</string>
+    <string name="power_question_restart">Restart %1$s?</string>
+    <string name="power_question_shutdown">Shut down %1$s?</string>
+    <string name="power_question_signout">Sign out of %1$s?</string>
+    <string name="power_body">Open programs will close. If one has unsaved work, Windows will ask on the PC.</string>
+    <string name="wake">Turn on %1$s</string>
+    <string name="waking">Turning on %1$s…</string>
+    <string name="waking_body">It can take a minute. Orbe must start with Windows.</string>
+    <string name="power_confirm_yes">Yes</string>
 </resources>

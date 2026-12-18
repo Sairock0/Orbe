@@ -96,6 +96,19 @@ class LocalNetwork(context: Context) {
         }
     }
 
+    /** Paquete mágico de Wake-on-LAN: lo escucha la tarjeta de red del PC aunque esté apagado o suspendido. */
+    fun wake(mac: String, broadcast: String?) {
+        val packet = magicPacket(mac) ?: return
+        val targets = (listOfNotNull(broadcast?.let { runCatching { InetAddress.getByName(it) }.getOrNull() }) + broadcastAddresses()).distinct()
+        datagramSocket().use { socket ->
+            socket.broadcast = true
+            repeat(3) {
+                targets.forEach { to -> intArrayOf(9, 7).forEach { port -> runCatching { socket.send(DatagramPacket(packet, packet.size, to, port)) } } }
+                Thread.sleep(150)
+            }
+        }
+    }
+
     private fun broadcastAddresses(): List<InetAddress> {
         val local = wifi()?.let(manager::getLinkProperties)?.linkAddresses.orEmpty().mapNotNull { link ->
             val address = link.address as? Inet4Address ?: return@mapNotNull null
@@ -121,4 +134,12 @@ private class PinnedCertificate(private val fingerprint: String) : X509TrustMana
 
     override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) = throw CertificateException()
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+}
+
+/** Seis bytes 0xFF y la dirección física repetida 16 veces. */
+fun magicPacket(mac: String): ByteArray? {
+    val hex = mac.filter(Char::isLetterOrDigit)
+    if (hex.length != 12 || !hex.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
+    val bytes = hex.chunked(2).map { it.toInt(16).toByte() }
+    return ByteArray(6) { -1 } + (1..16).flatMap { bytes }.toByteArray()
 }

@@ -36,6 +36,17 @@ Desde entonces, basta con tocar el icono de Orbe: se conecta solo. El teléfono 
 
 **Ir a la TV** lleva el puntero de un salto a la tele y lo señala con un anillo.
 
+## Encender el PC desde el teléfono
+
+El botón ⏻ de arriba bloquea, apaga la pantalla, suspende, reinicia, apaga o cierra la sesión.
+Con el PC apagado o suspendido, en la lista de PC aparece ⏻ para encenderlo. Para que funcione:
+
+1. El PC conectado por **cable** al router (por Wi-Fi casi ninguna tarjeta lo permite) y el teléfono en el Wi-Fi de ese router.
+2. Conectar una vez con Orbe 0.3.0 o posterior, para que el teléfono aprenda la dirección de la tarjeta de red.
+3. En el PC, marcar **Abrir Orbe al iniciar Windows**. Si Windows pide contraseña al arrancar, Orbe espera a que entres.
+4. Si no enciende tras apagarlo: en el administrador de dispositivos, la tarjeta de red debe tener activado
+   **Wake on Magic Packet**, y en la BIOS, **Wake on LAN** (a veces se llama "Power On by PCI-E").
+
 ## Si algo no va
 
 - **El teléfono no encuentra el PC.** Comprueba que Orbe está abierto (icono junto al reloj) y que el teléfono usa el Wi-Fi de casa, no una red de invitados.
@@ -54,9 +65,9 @@ Los detalles están en [docs/PROTOCOLO.md](docs/PROTOCOLO.md).
 
 ## Hoja de ruta
 
-- [x] Conexión, ratón, gestos, teclado, teclas multimedia y salto a la TV
+- [x] Conexión, ratón, gestos, teclado, teclas multimedia, saltos de 10 segundos y salto a la TV
 - [ ] Multimedia por programa: Stremio, YouTube, Netflix, Spotify y VLC; después Plex y Kodi
-- [ ] Apagar, reiniciar, suspender, bloquear y encender (Wake-on-LAN)
+- [x] Apagar, reiniciar, suspender, bloquear y encender (Wake-on-LAN)
 - [ ] Archivos: navegar, abrir, descargar y subir
 - [ ] Ver y tocar la pantalla del PC
 - [ ] Instalador y avisos de versión nueva

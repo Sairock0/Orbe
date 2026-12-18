@@ -28,7 +28,7 @@ El primer mensaje del teléfono es uno de estos. Antes de aceptarlo, el PC no ob
 {"t":"auth","v":1,"id":"<teléfono>","secret":"<clave guardada>"}
 ```
 
-El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hello` trae `secret` (solo al emparejar), `pc`, `displays`, `cursor` y `udp` con el identificador de sesión y la clave AES. El PC guarda únicamente el SHA-256 de `secret`.
+El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hello` trae `secret` (solo al emparejar), `pc`, `displays`, `cursor`, `udp` con el identificador de sesión y la clave AES, y `wake` (desde 0.3.0): `mac` de la tarjeta de red por la que habla el teléfono y `bcast`, su dirección de difusión, para encender el PC con Wake-on-LAN. El PC guarda únicamente el SHA-256 de `secret`.
 
 | Del teléfono | Campos |
 |---|---|
@@ -38,6 +38,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `key` | `k`: nombre de la tecla; `m`: modificadores; `a`: `down` o `up` para mantener |
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
+| `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` o `signout` (desde 0.3.0) |
 | `ping` | `n` |
 
 | Del PC | Campos |
@@ -66,3 +67,8 @@ Se envían **totales acumulados**, no pasos. Si un paquete se pierde, el siguien
 ## Encontrar un PC que cambió de dirección (UDP)
 
 El teléfono difunde `O R 1 2` + id del PC + 8 bytes al azar. Solo responde ese PC, con `O R 1 3` + lo mismo + puerto `u16`. La respuesta no es de fiar por sí sola: después se comprueba el certificado como siempre.
+
+## Encender el PC
+
+El teléfono envía el paquete mágico de Wake-on-LAN (6 bytes `FF` y la `mac` repetida 16 veces) por UDP a los puertos 9 y 7,
+a `bcast`, a la difusión de su propia red Wi-Fi y a `255.255.255.255`. Solo funciona dentro de la misma red.

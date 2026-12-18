@@ -18,10 +18,14 @@ public interface IInputSink
     (ushort Vk, bool Shift)? KeyFor(char c);
     void JumpTo(Display display);
     Display? CurrentDisplay { get; }
+    /// <summary>Una de <see cref="Orbe.Platform.Power.Actions"/>.</summary>
+    void Power(string action);
 }
 
 public sealed class WindowsInput(IDisplayMap displays) : IInputSink
 {
+    public void Power(string action) => Orbe.Platform.Power.Run(action);
+
     private static readonly int InputSize = Marshal.SizeOf<Native.INPUT>();
     private readonly Lock _gate = new();
     private double _restX, _restY;

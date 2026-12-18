@@ -4,6 +4,7 @@ import app.orbe.net.PairingLink
 import app.orbe.net.PointerPacket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtocolTest {
@@ -30,5 +31,14 @@ class ProtocolTest {
 
     private companion object {
         const val VECTOR = "4f520101010203040506070800000000000000093692bba6c13d204f8094c8e4b1e2bdd8be48b7095d1472baa2fd5a225bdca6ae"
+    }
+
+    @Test fun `el_paquete_magico_repite_la_direccion_16_veces`() {
+        val packet = app.orbe.net.magicPacket("A0:b1-c2d3e4f5")!!
+        assertEquals(102, packet.size)
+        assertTrue((0 until 6).all { packet[it] == (-1).toByte() })
+        val mac = byteArrayOf(0xA0.toByte(), 0xB1.toByte(), 0xC2.toByte(), 0xD3.toByte(), 0xE4.toByte(), 0xF5.toByte())
+        assertTrue((0 until 16).all { r -> packet.copyOfRange(6 + r * 6, 12 + r * 6).contentEquals(mac) })
+        assertEquals(null, app.orbe.net.magicPacket("zz0011223344"))
     }
 }
