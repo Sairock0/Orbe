@@ -22,9 +22,12 @@ public interface IMediaWatcher
     /// <summary>Se lee en el momento: el reproductor de delante ahora mismo.</summary>
     Player Foreground();
     MediaState Read();
+    /// <summary>Cambia el volumen del programa de delante, si usa el suyo propio. False: que use el volumen general.</summary>
+    bool Volume(string action);
 }
 
-public sealed class MediaWatcher : IMediaWatcher
+/// <param name="simulate">En pruebas: anota el cambio de volumen en vez de hacerlo.</param>
+public sealed class MediaWatcher(Action<string>? simulate = null) : IMediaWatcher
 {
     private readonly Lock _gate = new();
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
@@ -37,6 +40,26 @@ public sealed class MediaWatcher : IMediaWatcher
     {
         var (process, title) = ForegroundWindow();
         return Players.Match(process, title);
+    }
+
+    public bool Volume(string action)
+    {
+        var (process, title) = ForegroundWindow();
+        if (!Players.Match(process, title).OwnVolume) return false;
+        if (simulate is not null)
+        {
+            simulate(action);
+            return true;
+        }
+        try
+        {
+            return AppVolume.Change(process, action);
+        }
+        catch (Exception e)
+        {
+            Log.Error("No se pudo cambiar el volumen del programa", e);
+            return false;
+        }
     }
 
     public MediaState Read()

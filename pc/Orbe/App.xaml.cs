@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using Orbe.Input;
+using Orbe.Media;
 using Orbe.Net;
 using Orbe.Platform;
 using Orbe.Security;
@@ -71,7 +72,8 @@ public partial class App : Application
         try
         {
             _server = new OrbeServer(_config, Identity.LoadOrCreate(_options.DataDirectory), CreateInput(), _displays!, _options.Port,
-                _options.Simulate ? IPAddress.Loopback : null); // En pruebas solo escucha dentro del PC: así Windows no pregunta por el firewall.
+                _options.Simulate ? IPAddress.Loopback : null, // En pruebas solo escucha dentro del PC: así Windows no pregunta por el firewall.
+                new MediaWatcher(_options.Simulate ? SimulatedVolume : null));
         }
         catch (SocketException e)
         {
@@ -89,6 +91,10 @@ public partial class App : Application
         Log.Write($"Escuchando en el puerto {_server.Port}: {string.Join(", ", OrbeServer.LocalAddresses())}");
         return _server;
     }
+
+    // En pruebas el volumen de los programas se anota en vez de cambiarlo.
+    private void SimulatedVolume(string action) =>
+        File.AppendAllText(Path.Combine(_options.DataDirectory, "entrada.log"), $"{DateTime.Now:HH:mm:ss.fff} appvolume {action}\n");
 
     private IInputSink CreateInput()
     {

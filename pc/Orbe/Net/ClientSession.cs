@@ -162,8 +162,16 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 break;
             case "media":
                 // Se mira el programa de delante en el momento de pulsar, no el último que se avisó.
-                if (m.Text("a") is { } what && server.Media.Foreground().Keys.TryGetValue(what, out var combo))
+                if (m.Text("a") is not { } what) break;
+                if (Player.Volume.Contains(what))
+                {
+                    // Spotify, YouTube…: su propio volumen. Si no, el general, como las teclas de volumen.
+                    if (!server.Media.Volume(what) && Keys.Find(what) is { } vk) _input.Press(vk, []);
+                }
+                else if (server.Media.Foreground().Keys.TryGetValue(what, out var combo))
+                {
                     _input.Press(combo.Key, combo.Modifiers);
+                }
                 break;
             case "power":
                 if (m.Text("a") is { } action && Power.Actions.Contains(action)) server.Input.Power(action);

@@ -129,6 +129,14 @@ class OrbeClient(context: Context, private val store: PcStore) {
         }
     }
 
+    /**
+     * "volup", "voldown" o "mute". Un PC desde 0.4.2 cambia el volumen del programa de delante (Spotify, YouTube…);
+     * uno anterior, o sin programa con volumen propio, el general.
+     */
+    fun volume(action: String) {
+        if (_media.value?.can?.contains(action) == true) send("media") { put("a", action) } else key(action)
+    }
+
     /** [action]: "lock", "screen", "sleep", "restart", "shutdown" o "signout". */
     fun power(action: String) {
         val pc = (_link.value as? Link.Online)?.pc ?: return

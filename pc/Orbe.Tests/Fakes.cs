@@ -41,4 +41,11 @@ public sealed class FakeMedia : IMediaWatcher
     public string? Title;
     public Player Foreground() => Player;
     public MediaState Read() => new(Player, Title, null);
+    public readonly List<string> Volumes = [];
+    public bool Volume(string action)
+    {
+        if (!Player.OwnVolume) return false;
+        lock (Volumes) Volumes.Add(action);
+        return true;
+    }
 }

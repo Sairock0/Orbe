@@ -53,7 +53,7 @@
     <string name="copy">Copy</string>
     <string name="paste">Paste</string>
     <string name="undo">Undo</string>
-    <string name="switch_window">Switch window</string>
+    <string name="switch_window">All windows</string>
     <string name="close_window">Close window</string>
     <string name="show_desktop">Desktop</string>
     <string name="left_click">Left click</string>

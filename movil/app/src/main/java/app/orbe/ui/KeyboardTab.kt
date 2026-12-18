@@ -137,7 +137,7 @@ fun KeyboardTab(model: MainViewModel, modifier: Modifier, wide: Boolean) {
         listOf(
             listOf(R.string.copy to { press("c", "ctrl") }, R.string.paste to { press("v", "ctrl") }),
             listOf(R.string.undo to { press("z", "ctrl") }, R.string.select_all to { press("a", "ctrl") }),
-            listOf(R.string.switch_window to { press("tab", "alt") }, R.string.show_desktop to { press("d", "win") }),
+            listOf(R.string.switch_window to { press("tab", "win") }, R.string.show_desktop to { press("d", "win") }),
             listOf(R.string.fullscreen to { press("f11") }, R.string.close_window to { press("f4", "alt") }),
         ).forEach { row -> Keys { row.forEach { (name, action) -> Key(action, it, label = stringResource(name), padding = tight) } } }
         Section(R.string.kb_function)

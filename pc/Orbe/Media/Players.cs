@@ -4,12 +4,19 @@ namespace Orbe.Media;
 public readonly record struct Combo(ushort Key, params ushort[] Modifiers);
 
 /// <summary>Un reproductor y las teclas que entiende. Los botones del teléfono son "acciones"; cada programa las traduce a sus atajos.</summary>
-public sealed record Player(string Id, string Name, IReadOnlyDictionary<string, Combo> Keys)
+/// <param name="OwnVolume">El volumen se cambia en el mezclador de Windows, solo para este programa.</param>
+public sealed record Player(string Id, string Name, IReadOnlyDictionary<string, Combo> Keys, bool OwnVolume = false)
 {
     /// <summary>Acciones en el orden en que las muestra el teléfono.</summary>
     public static readonly string[] Actions = ["play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "skip"];
 
-    public IEnumerable<string> Can => Actions.Where(Keys.ContainsKey);
+    /// <summary>
+    /// Siempre disponibles: el volumen del programa si se puede y si no el general. Al verlas en la lista,
+    /// el teléfono manda los botones de volumen como acción multimedia (desde 0.4.2).
+    /// </summary>
+    public static readonly string[] Volume = ["volup", "voldown", "mute"];
+
+    public IEnumerable<string> Can => Actions.Where(Keys.ContainsKey).Concat(Volume);
 }
 
 public static class Players
@@ -33,26 +40,26 @@ public static class Players
     {
         ["play"] = K('K'), ["back"] = K('J'), ["forward"] = K('L'), ["prev"] = K('P', Shift), ["next"] = K('N', Shift),
         ["fullscreen"] = K('F'), ["subtitles"] = K('C')
-    });
+    }, OwnVolume: true);
 
     // Netflix: las flechas saltan 10 s; S salta la intro.
     public static readonly Player Netflix = new("netflix", "Netflix", new Dictionary<string, Combo>
     {
         ["play"] = new(Space), ["back"] = new(Left), ["forward"] = new(Right), ["fullscreen"] = K('F'), ["skip"] = K('S')
-    });
+    }, OwnVolume: true);
 
     // VLC: Alt+flecha es el "salto corto" (10 s); V cambia los subtítulos y B el audio.
     public static readonly Player Vlc = new("vlc", "VLC", new Dictionary<string, Combo>
     {
         ["play"] = new(Space), ["back"] = new(Left, Alt), ["forward"] = new(Right, Alt), ["prev"] = K('P'), ["next"] = K('N'),
         ["fullscreen"] = K('F'), ["subtitles"] = K('V'), ["audio"] = K('B')
-    });
+    }, OwnVolume: true);
 
     // Spotify responde a las teclas multimedia, también en el navegador.
     public static readonly Player Spotify = new("spotify", "Spotify", new Dictionary<string, Combo>
     {
         ["play"] = new(MediaPlay), ["prev"] = new(MediaPrev), ["next"] = new(MediaNext)
-    });
+    }, OwnVolume: true);
 
     /// <summary>Cualquier otro programa: teclas multimedia y flechas.</summary>
     public static readonly Player Other = new("", "", new Dictionary<string, Combo>
