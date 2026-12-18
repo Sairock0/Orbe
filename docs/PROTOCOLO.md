@@ -38,7 +38,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `key` | `k`: nombre de la tecla; `m`: modificadores; `a`: `down` o `up` para mantener |
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
-| `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio` o `skip`. El PC la traduce al atajo del reproductor de delante (desde 0.4.0) |
+| `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio` o `skip`. El PC la traduce al atajo del reproductor de delante (desde 0.4.0). También `volup`, `voldown` y `mute`: el volumen propio del programa (Spotify, YouTube, Netflix, VLC) en el mezclador de Windows, o el general si no tiene; el teléfono solo las manda si vienen en `can` (desde 0.4.2) |
 | `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` o `signout` (desde 0.3.0) |
 | `ping` | `n` |
 

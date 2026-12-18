@@ -297,7 +297,7 @@ internal fun VolumeKeys(model: MainViewModel, each: Modifier, loudFirst: Boolean
     val settings by model.settings.collectAsStateWithLifecycle()
     @Composable
     fun volume(key: String, icon: Int, name: Int, repeat: Boolean) =
-        Key({ model.client.key(key) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate)
+        Key({ model.client.volume(key) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate)
 
     if (loudFirst) volume("volup", R.drawable.ic_vol_up, R.string.volume_up, repeat = true)
     volume("voldown", R.drawable.ic_vol_down, R.string.volume_down, repeat = true)

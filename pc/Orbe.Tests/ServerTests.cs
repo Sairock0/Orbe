@@ -250,4 +250,24 @@ public sealed class ServerTests : IDisposable
         await Until(() => _sink.Log.Length == 6);
         Assert.Equal(["4C+", "4C-"], _sink.Log[4..]); // L
     }
+
+    [Fact]
+    public async Task El_volumen_es_el_del_programa_si_tiene_y_si_no_el_general()
+    {
+        _media.Player = Orbe.Media.Players.Spotify;
+        using var phone = Phone();
+        var hello = await phone.PairAsync();
+        Assert.Contains("volup", hello!["media"]!["can"]!.AsArray().Select(n => (string?)n));
+        await Until(() => _server.IsConnected(phone.Id));
+
+        await phone.SendAsync(new() { ["t"] = "media", ["a"] = "voldown" });
+        await Until(() => _media.Volumes.Count == 1);
+        Assert.Equal(["voldown"], _media.Volumes);
+        Assert.Empty(_sink.Log); // Spotify: no se toca el volumen general.
+
+        _media.Player = Orbe.Media.Players.Stremio;
+        await phone.SendAsync(new() { ["t"] = "media", ["a"] = "volup" });
+        await Until(() => _sink.Log.Length == 2);
+        Assert.Equal(["AF+", "AF-"], _sink.Log); // Stremio: la tecla de subir volumen de siempre.
+    }
 }

@@ -28,6 +28,8 @@ Se marca `[x]` cuando está publicado en una versión.
 - [x] Controles propios de cada programa: Stremio, YouTube, Netflix, Spotify en el navegador y VLC (0.4.0)
 - [x] Saber qué se está reproduciendo (título) y mostrarlo en el teléfono (0.4.0)
 - [x] Panel pequeño en Multimedia para elegir subtítulos y audio sin cambiar de pestaña; Subtítulos abre el menú en Stremio (0.4.1)
+- [x] Volumen propio de Spotify, YouTube, Netflix y VLC en el mezclador de Windows (0.4.2)
+- [x] "Ver ventanas" en el teclado abre la vista de todas las ventanas, Win+Tab (0.4.2)
 - [ ] Confirmar con el PC real los atajos de cada programa
 - [ ] Después: Plex y Kodi
 
