@@ -41,6 +41,7 @@ Desde entonces, basta con tocar el icono de Orbe: se conecta solo. El teléfono 
 - **El teléfono no encuentra el PC.** Comprueba que Orbe está abierto (icono junto al reloj) y que el teléfono usa el Wi-Fi de casa, no una red de invitados.
 - **El puntero no responde en una ventana concreta.** Windows no deja controlar programas abiertos como administrador desde uno normal.
 - **Moviste el .exe de carpeta.** Orbe volverá a pedir el permiso de Windows: es normal.
+- **Para contar un fallo.** Orbe anota lo que pasa con las conexiones en `%APPDATA%\Orbe\registro.txt` (sin claves ni códigos). Adjúntalo al abrir un aviso en **Issues**.
 
 ## Seguridad
 

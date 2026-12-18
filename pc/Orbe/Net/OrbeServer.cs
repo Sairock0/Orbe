@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
 using Orbe.Input;
+using Orbe.Platform;
 using Orbe.Security;
 
 namespace Orbe.Net;
@@ -54,7 +55,8 @@ public sealed class OrbeServer : IDisposable
     public void Start()
     {
         new Thread(ReceiveUdp) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "Orbe UDP" }.Start();
-        _ = AcceptAsync();
+        // La red va por su cuenta, nunca por el hilo de la ventana: si la ventana se atasca, el teléfono sigue atendido.
+        _ = Task.Run(AcceptAsync);
         _cursorTimer = new Timer(_ => CheckCursor(), null, 300, 300);
         Displays.Changed += SendDisplays;
     }
@@ -86,8 +88,10 @@ public sealed class OrbeServer : IDisposable
             {
                 return;
             }
-            catch (SocketException)
+            catch (Exception e)
             {
+                Log.Error("aceptar", e);
+                await Task.Delay(100);
                 continue;
             }
             if (Interlocked.Increment(ref _connections) > MaxConnections)
@@ -102,21 +106,26 @@ public sealed class OrbeServer : IDisposable
 
     private async Task ServeAsync(TcpClient client)
     {
-        using var session = new ClientSession(this, client, _certificate);
+        var from = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "?";
+        Log.Write($"{from}: llega una conexión");
+        ClientSession? session = null;
         try
         {
+            session = new ClientSession(this, client, _certificate);
             await session.RunAsync(_stop.Token);
+            Log.Write($"{from}: {session.Outcome}; se fue");
         }
-        catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException
-                                      or InvalidDataException or System.Text.Json.JsonException
-                                      or System.Security.Authentication.AuthenticationException)
+        catch (Exception e)
         {
-            // Conexión perdida o mensaje inválido: se cierra esta sesión y las demás siguen.
+            // Pase lo que pase en una conexión, se cierra y las demás siguen.
+            Log.Write($"{from}: {session?.Outcome ?? "sin saludo"}; {e.GetType().Name}: {e.Message}");
         }
         finally
         {
+            if (session is null) client.Dispose();
+            else session.Dispose();
             Interlocked.Decrement(ref _connections);
-            if (_sessions.TryRemove(session.Id, out _)) Changed?.Invoke();
+            if (session is not null && _sessions.TryRemove(session.Id, out _)) Changed?.Invoke();
         }
     }
 

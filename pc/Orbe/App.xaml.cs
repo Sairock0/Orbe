@@ -45,11 +45,22 @@ public partial class App : Application
         }
         ThreadPool.RegisterWaitForSingleObject(_showSignal, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, false);
 
+        Log.Open(_options.DataDirectory);
+        DispatcherUnhandledException += (_, a) => Log.Error("ventana", a.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => { if (a.ExceptionObject is Exception x) Log.Error("fatal", x); };
+        TaskScheduler.UnobservedTaskException += (_, a) =>
+        {
+            Log.Error("tarea", a.Exception.InnerException ?? a.Exception);
+            a.SetObserved();
+        };
+        var allowed = _options.SkipFirewall || Firewall.IsAllowed(_options.Port);
+        Log.Write($"Orbe {typeof(App).Assembly.GetName().Version?.ToString(3)} arranca. Permiso del firewall: {(allowed ? "sí" : "no")}");
+
         _config = new AppConfig(_options.DataDirectory);
         Texts.Use(_config.Language);
         _displays = new DisplayMap();
         CreateTray();
-        if (_options.SkipFirewall || Firewall.IsAllowed(_options.Port)) StartServer();
+        if (allowed) StartServer();
         if (!_options.Minimized || _server is null) ShowWindow();
     }
 
@@ -62,8 +73,9 @@ public partial class App : Application
             _server = new OrbeServer(_config, Identity.LoadOrCreate(_options.DataDirectory), CreateInput(), _displays!, _options.Port,
                 _options.Simulate ? IPAddress.Loopback : null); // En pruebas solo escucha dentro del PC: así Windows no pregunta por el firewall.
         }
-        catch (SocketException)
+        catch (SocketException e)
         {
+            Log.Error("puerto", e);
             MessageBox.Show(Texts.PortBusy(_options.Port), "Orbe", MessageBoxButton.OK, MessageBoxImage.Warning);
             Shutdown();
             return null;
@@ -74,6 +86,7 @@ public partial class App : Application
             _window?.Refresh();
         });
         _server.Start();
+        Log.Write($"Escuchando en el puerto {_server.Port}: {string.Join(", ", OrbeServer.LocalAddresses())}");
         return _server;
     }
 
