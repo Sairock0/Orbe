@@ -66,7 +66,8 @@ Los detalles están en [docs/PROTOCOLO.md](docs/PROTOCOLO.md).
 ## Hoja de ruta
 
 - [x] Conexión, ratón, gestos, teclado, teclas multimedia, saltos de 10 segundos y salto a la TV
-- [ ] Multimedia por programa: Stremio, YouTube, Netflix, Spotify y VLC; después Plex y Kodi
+- [x] Multimedia por programa: Stremio, YouTube, Netflix, Spotify y VLC
+- [ ] Plex y Kodi
 - [x] Apagar, reiniciar, suspender, bloquear y encender (Wake-on-LAN)
 - [ ] Archivos: navegar, abrir, descargar y subir
 - [ ] Ver y tocar la pantalla del PC

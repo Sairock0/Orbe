@@ -152,7 +152,7 @@ class GestureEngineTest {
         val slow = go(40, 1f)
         val fast = go(2, 20f)
         assertEquals(slow, fast, 0.01f)
-        assertEquals(40f * 1.5f, slow, 0.01f)
+        assertEquals(40f * 2f, slow, 0.01f)
         up(0)
     }
 }

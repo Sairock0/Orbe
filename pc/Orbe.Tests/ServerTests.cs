@@ -11,11 +11,12 @@ public sealed class ServerTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("orbe-test").FullName;
     private readonly RecordingInput _sink = new() { CurrentDisplay = FakeDisplays.Main };
     private readonly FakeDisplays _displays = new();
+    private readonly FakeMedia _media = new();
     private readonly OrbeServer _server;
 
     public ServerTests()
     {
-        _server = new OrbeServer(new AppConfig(_dir), Identity.LoadOrCreate(_dir), _sink, _displays, 0, IPAddress.Loopback);
+        _server = new OrbeServer(new AppConfig(_dir), Identity.LoadOrCreate(_dir), _sink, _displays, 0, IPAddress.Loopback, _media);
         _server.Start();
     }
 
@@ -220,5 +221,33 @@ public sealed class ServerTests : IDisposable
     {
         Assert.Equal("192.168.1.255", Orbe.Platform.WakeInfo.Broadcast(IPAddress.Parse("192.168.1.2"), IPAddress.Parse("255.255.255.0")).ToString());
         Assert.Equal("10.0.15.255", Orbe.Platform.WakeInfo.Broadcast(IPAddress.Parse("10.0.12.7"), IPAddress.Parse("255.255.252.0")).ToString());
+    }
+
+    [Fact]
+    public async Task Los_botones_multimedia_usan_los_atajos_del_reproductor_de_delante()
+    {
+        _media.Player = Orbe.Media.Players.Vlc;
+        _media.Title = "Peli";
+        using var phone = Phone();
+        var hello = await phone.PairAsync();
+        var media = hello!["media"]!.AsObject();
+        Assert.Equal("vlc", (string?)media["app"]);
+        Assert.Equal("Peli", (string?)media["title"]);
+        Assert.Contains("audio", media["can"]!.AsArray().Select(n => (string?)n));
+        Assert.DoesNotContain("skip", media["can"]!.AsArray().Select(n => (string?)n));
+        await Until(() => _server.IsConnected(phone.Id));
+
+        await phone.SendAsync(new() { ["t"] = "media", ["a"] = "skip" }); // VLC no tiene "saltar intro": no hace nada.
+        await phone.SendAsync(new() { ["t"] = "media", ["a"] = "back" });
+        await Until(() => _sink.Log.Length == 4);
+        Assert.Equal(["12+", "25+", "25-", "12-"], _sink.Log); // Alt+Izquierda
+
+        // Cambia el programa de delante: el teléfono se entera solo.
+        _media.Player = Orbe.Media.Players.YouTube;
+        var change = await phone.ReadUntilAsync("media");
+        Assert.Equal("youtube", (string?)change["app"]);
+        await phone.SendAsync(new() { ["t"] = "media", ["a"] = "forward" });
+        await Until(() => _sink.Log.Length == 6);
+        Assert.Equal(["4C+", "4C-"], _sink.Log[4..]); // L
     }
 }

@@ -86,4 +86,12 @@
     <string name="waking">Encendiendo %1$s…</string>
     <string name="waking_body">Puede tardar un minuto. Orbe debe abrirse al iniciar Windows.</string>
     <string name="power_confirm_yes">Sí</string>
+    <string name="tab_media">Multimedia</string>
+    <string name="media_any">Multimedia</string>
+    <string name="media_any_body">Abre Stremio, YouTube, Netflix, Spotify o VLC en el PC: los botones se adaptan al programa que esté delante.</string>
+    <string name="media_unknown_title">Reproduciendo</string>
+    <string name="media_fullscreen">Pantalla completa</string>
+    <string name="media_subtitles">Subtítulos</string>
+    <string name="media_audio">Audio</string>
+    <string name="media_skip">Saltar intro</string>
 </resources>

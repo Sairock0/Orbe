@@ -11,7 +11,7 @@ Se marca `[x]` cuando está publicado en una versión.
 - [x] Reconexión automática, y encontrar al PC si el router le cambia la dirección
 - [x] Touchpad: mover, clic, doble clic, arrastrar, desplazar con inercia, zoom, clic derecho y central
 - [x] Gestos de tres dedos: todas las ventanas, escritorio, cambiar de ventana
-- [x] Puntero con la velocidad y la aceleración de Windows, como un ratón (0.2.0)
+- [x] Puntero con la velocidad y la aceleración de Windows, como un ratón (0.2.0); un tercio más rápido (0.4.0)
 - [x] Teclado: escribir, atajos, teclas especiales y de función
 - [x] Botón "Ir a la TV" (la TV es el tercer monitor) y anillo que señala el puntero
 - [x] Vertical y horizontal, español e inglés, Android 7 o posterior
@@ -19,12 +19,13 @@ Se marca `[x]` cuando está publicado en una versión.
 - [x] Publicado en GitHub Releases para instalar sin cable
 - [x] Registro de conexiones en `%APPDATA%\Orbe\registro.txt` (0.1.1)
 
-## Fase 2: multimedia
+## Fase 2: multimedia ✅ (0.4.0)
 
 - [x] Reproducir/pausar, anterior, siguiente y volumen (teclas multimedia)
 - [x] Atrasar y adelantar 10 segundos (0.2.0)
-- [ ] Controles propios de cada programa: Stremio, YouTube, Netflix, Spotify en el navegador y VLC
-- [ ] Saber qué se está reproduciendo (título) y mostrarlo en el teléfono
+- [x] Controles propios de cada programa: Stremio, YouTube, Netflix, Spotify en el navegador y VLC (0.4.0)
+- [x] Saber qué se está reproduciendo (título) y mostrarlo en el teléfono (0.4.0)
+- [ ] Confirmar con el PC real los atajos de cada programa
 - [ ] Después: Plex y Kodi
 
 ## Fase 3: encendido ✅ (0.3.0)

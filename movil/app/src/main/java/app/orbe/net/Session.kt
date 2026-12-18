@@ -11,6 +11,12 @@ import kotlin.concurrent.thread
 /** Un monitor del PC. */
 data class Screen(val id: String, val name: String, val primary: Boolean, val tv: Boolean)
 
+/**
+ * El reproductor que hay delante en el PC. [app] vacío: ninguno conocido (se usan las teclas multimedia).
+ * [can]: acciones que entiende ("play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "skip").
+ */
+data class Media(val app: String, val name: String, val can: Set<String>, val title: String?, val artist: String?)
+
 /** El PC rechazó la entrada. [why]: "token", "unknown" o "version". */
 class Denied(val why: String) : IOException()
 

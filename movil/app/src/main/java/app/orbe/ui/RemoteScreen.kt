@@ -64,7 +64,7 @@ import app.orbe.input.TouchpadView
 import app.orbe.net.Pc
 import app.orbe.net.Screen
 
-private enum class Tab { Control, Keyboard, Settings }
+private enum class Tab { Control, Media, Keyboard, Settings }
 
 @Composable
 fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
@@ -81,6 +81,7 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     Tab.Control -> ControlTab(model, wide)
+                    Tab.Media -> MediaTab(model, wide)
                     Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize())
                     Tab.Settings -> SettingsTab(model, pc)
                 }
@@ -201,6 +202,7 @@ fun TvPicker(screens: List<Screen>, onDismiss: () -> Unit, onPick: (Screen) -> U
 @Composable
 private fun Tabs(current: Tab, each: Modifier, onSelect: (Tab) -> Unit) = listOf(
     Triple(Tab.Control, R.drawable.ic_pad, R.string.tab_control),
+    Triple(Tab.Media, R.drawable.ic_media, R.string.tab_media),
     Triple(Tab.Keyboard, R.drawable.ic_keyboard, R.string.tab_keyboard),
     Triple(Tab.Settings, R.drawable.ic_settings, R.string.tab_settings),
 ).forEach { (tab, icon, name) ->
@@ -268,23 +270,26 @@ private fun Pad(model: MainViewModel, hints: Boolean, onUse: () -> Unit, modifie
 }
 
 @Composable
-private fun PlaybackKeys(model: MainViewModel, each: Modifier) {
+internal fun PlaybackKeys(model: MainViewModel, each: Modifier) {
     val settings by model.settings.collectAsStateWithLifecycle()
+    val playing by model.client.media.collectAsStateWithLifecycle()
     @Composable
-    fun media(key: String, icon: Int, name: Int, main: Boolean = false, repeat: Boolean = false) = Key(
-        { model.client.key(key) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate,
-        color = if (main) Tone.Accent else Tone.Key, ink = if (main) Tone.OnAccent else Tone.Ink,
+    fun media(action: String, icon: Int, name: Int, main: Boolean = false, repeat: Boolean = false) = Key(
+        { model.client.media(action) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate,
+        color = if (main) Tone.Accent else Tone.Key,
+        // Atenuado si el programa de delante no lo tiene (por ejemplo, "anterior" en Stremio).
+        ink = if (main) Tone.OnAccent else if (playing?.can?.contains(action) == false) Tone.Off else Tone.Ink,
     )
+    // El PC traduce cada botón al atajo del programa de delante: J y L en YouTube, Alt+flechas en VLC…
     media("prev", R.drawable.ic_prev, R.string.previous)
-    // Las flechas: Stremio, Netflix y VLC saltan 10 segundos con ellas (en Stremio, según Ajustes > Reproductor).
-    media("left", R.drawable.ic_back10, R.string.back10, repeat = true)
+    media("back", R.drawable.ic_back10, R.string.back10, repeat = true)
     media("play", R.drawable.ic_play_pause, R.string.play_pause, main = true)
-    media("right", R.drawable.ic_forward10, R.string.forward10, repeat = true)
+    media("forward", R.drawable.ic_forward10, R.string.forward10, repeat = true)
     media("next", R.drawable.ic_next, R.string.next)
 }
 
 @Composable
-private fun VolumeKeys(model: MainViewModel, each: Modifier, loudFirst: Boolean) {
+internal fun VolumeKeys(model: MainViewModel, each: Modifier, loudFirst: Boolean) {
     val settings by model.settings.collectAsStateWithLifecycle()
     @Composable
     fun volume(key: String, icon: Int, name: Int, repeat: Boolean) =
