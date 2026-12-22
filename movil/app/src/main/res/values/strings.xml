@@ -41,6 +41,9 @@
     <string name="volume_up">Volume up</string>
     <string name="volume_down">Volume down</string>
     <string name="mute">Mute</string>
+    <string name="program_volume">%1$s volume: %2$d%%</string>
+    <string name="program_volume_muted">%1$s: muted</string>
+    <string name="program_volume_none">No program is playing</string>
     <string name="type_here">Type here and it appears on the PC</string>
     <string name="clear">Clear this box</string>
     <string name="key_enter">Enter</string>

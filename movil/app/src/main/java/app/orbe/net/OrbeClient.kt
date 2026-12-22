@@ -10,8 +10,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -50,6 +54,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private val _latency = MutableStateFlow<Int?>(null)
     private val _media = MutableStateFlow<Media?>(null)
     private val _sound = MutableStateFlow<Sound?>(null)
+    private val _programVolume = MutableSharedFlow<ProgramVolume>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val link: StateFlow<Link> = _link.asStateFlow()
     val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
     /** Monitor donde está ahora el puntero. */
@@ -59,6 +64,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
     val media: StateFlow<Media?> = _media.asStateFlow()
     /** Null si el PC es anterior a 0.5.0 y no lo dice. */
     val sound: StateFlow<Sound?> = _sound.asStateFlow()
+    /** Lo que contesta el PC a cada cambio de volumen de un programa. */
+    val programVolume: SharedFlow<ProgramVolume> = _programVolume.asSharedFlow()
 
     private var attempt: Attempt? = null
     @Volatile private var session: Session? = null
@@ -135,11 +142,11 @@ class OrbeClient(context: Context, private val store: PcStore) {
     }
 
     /**
-     * "volup", "voldown" o "mute". Un PC desde 0.4.2 cambia el volumen del programa de delante (Spotify, YouTube…);
-     * uno anterior, o sin programa con volumen propio, el general.
+     * "volup", "voldown" o "mute". Cambia el volumen del reproductor de delante y, si no hay, el general.
+     * Con [program] nunca el general: vale también el programa que suene de fondo (PC desde 0.5.1; uno anterior hace lo de siempre).
      */
-    fun volume(action: String) {
-        if (_media.value?.can?.contains(action) == true) send("media") { put("a", action) } else key(action)
+    fun volume(action: String, program: Boolean = false) {
+        if (_media.value?.can?.contains(action) == true) send("media") { put("a", action).apply { if (program) put("app", 1) } } else key(action)
     }
 
     /** Pasa el sonido del PC a otra salida. El PC contesta con el estado nuevo. */
@@ -297,6 +304,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
                 "cursor" -> _cursor.value = m.optString("d")
                 "media" -> _media.value = readMedia(m)
                 "sound" -> _sound.value = Sound.from(m)
+                "volume" -> _programVolume.tryEmit(ProgramVolume.from(m))
             }
         }
     }

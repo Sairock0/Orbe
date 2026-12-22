@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,6 +28,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.orbe.MainViewModel
 import app.orbe.R
+import app.orbe.net.ProgramVolume
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Mando a distancia: qué suena, los botones que entiende el reproductor de delante y un panel pequeño.
@@ -36,6 +41,15 @@ fun MediaTab(model: MainViewModel, wide: Boolean) {
     val settings by model.settings.collectAsStateWithLifecycle()
     val media by model.client.media.collectAsStateWithLifecycle()
     var used by rememberSaveable { mutableStateOf(false) }
+    // Sin una barra en la pantalla del PC, esto es lo único que dice qué programa cambió y cuánto.
+    var volume by remember { mutableStateOf<ProgramVolume?>(null) }
+    LaunchedEffect(Unit) {
+        model.client.programVolume.collectLatest {
+            volume = it
+            delay(2500)
+            volume = null
+        }
+    }
     val gap = Arrangement.spacedBy(10.dp)
     // Con un PC antiguo no se sabe qué entiende: se muestran solo los botones de siempre.
     val can = media?.can ?: setOf("play", "prev", "next", "back", "forward")
@@ -52,7 +66,16 @@ fun MediaTab(model: MainViewModel, wide: Boolean) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         val app = media?.name?.ifEmpty { null }
-        Text(app ?: stringResource(R.string.media_any), color = Tone.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        val now = volume
+        Text(
+            when {
+                now == null -> app ?: stringResource(R.string.media_any)
+                now.name == null -> stringResource(R.string.program_volume_none)
+                now.muted -> stringResource(R.string.program_volume_muted, now.name)
+                else -> stringResource(R.string.program_volume, now.name, now.level)
+            },
+            color = Tone.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
         Text(
             media?.title ?: stringResource(if (app == null) R.string.media_any_body else R.string.media_unknown_title),
             color = if (media?.title != null) Tone.Ink else Tone.Soft, fontSize = if (media?.title != null) 18.sp else 15.sp,
@@ -116,12 +139,13 @@ private fun PlaybackKeys(model: MainViewModel, each: Modifier) {
     media("next", R.drawable.ic_next, R.string.next)
 }
 
+/** Solo el volumen del programa: el general está en el botón del altavoz. */
 @Composable
 private fun VolumeKeys(model: MainViewModel, each: Modifier) {
     val settings by model.settings.collectAsStateWithLifecycle()
     @Composable
     fun volume(key: String, icon: Int, name: Int, repeat: Boolean) =
-        Key({ model.client.volume(key) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate)
+        Key({ model.client.volume(key, program = true) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate)
 
     volume("voldown", R.drawable.ic_vol_down, R.string.volume_down, repeat = true)
     volume("mute", R.drawable.ic_mute, R.string.mute, repeat = false)

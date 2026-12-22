@@ -166,8 +166,14 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 if (m.Text("a") is not { } what) break;
                 if (Player.Volume.Contains(what))
                 {
-                    // Spotify, YouTube…: su propio volumen. Si no, el general, como las teclas de volumen.
-                    if (!server.Media.Volume(what) && Keys.Find(what) is { } vk) _input.Press(vk, []);
+                    if (m.Int("app") == 1)
+                    {
+                        // Botones de Multimedia: siempre un programa, nunca el general. Se contesta cuál fue.
+                        var changed = server.Media.Volume(what, background: true);
+                        Send(new JsonObject { ["t"] = "volume", ["name"] = changed?.Name, ["level"] = changed?.Level ?? 0, ["muted"] = changed?.Muted ?? false });
+                    }
+                    // Botones del teléfono: el reproductor de delante y, si no hay, el general, como las teclas de volumen.
+                    else if (server.Media.Volume(what, background: false) is null && Keys.Find(what) is { } vk) _input.Press(vk, []);
                 }
                 else if (server.Media.Foreground().Keys.TryGetValue(what, out var combo))
                 {

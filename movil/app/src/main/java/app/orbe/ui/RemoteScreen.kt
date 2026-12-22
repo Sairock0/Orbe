@@ -1,6 +1,5 @@
 package app.orbe.ui
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -28,7 +27,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,9 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.orbe.MainViewModel
 import app.orbe.R
@@ -64,7 +58,6 @@ private enum class Tab { Control, Media, Keyboard, Settings }
 fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
     var tab by rememberSaveable { mutableStateOf(Tab.Control) }
     BackHandler(tab != Tab.Control) { tab = Tab.Control }
-    HideSystemBars(tab == Tab.Control)
 
     // Solo la pestaña de teclado deja sitio al teclado de Android: en versiones antiguas el sistema no avisa al cerrarlo.
     val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -82,20 +75,6 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
             }
             if (!wide) Row(Modifier.fillMaxWidth()) { Tabs(tab, Modifier.weight(1f)) { tab = it } }
         }
-    }
-}
-
-/** En el panel se ocultan las barras de Android: así deslizar cerca del borde no activa "volver". */
-@Composable
-private fun HideSystemBars(hide: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(hide) {
-        val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
-        if (hide) bars?.run {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
 

@@ -40,8 +40,12 @@ public sealed class AudioOutputs : IAudioOutputs
 {
     private const int Render = 0, Active = 1, ClsctxAll = 0x17, Console = 0, Multimedia = 1;
 
+    // Windows se queda con la dirección del aviso sin contarlo como un uso. Si el recolector lo borra, el siguiente cambio
+    // de sonido llama a memoria liberada y cierra el programa. Aquí se conserva aunque ya nadie use este objeto.
+    private static readonly List<Watcher> Listening = [];
+
     private readonly Lock _gate = new();
-    private readonly Watcher _watcher = new(); // Se guarda para que el recolector no lo borre mientras Windows lo usa.
+    private readonly Watcher _watcher = new();
     private IMMDeviceEnumerator? _enumerator;
     private IReadOnlyList<AudioOutput> _outputs = [];
     private string? _current;
@@ -84,10 +88,14 @@ public sealed class AudioOutputs : IAudioOutputs
         lock (_gate) _volume?.SetMute(muted, ref context);
     }
 
+    /// <summary>Para las pruebas: lo que Windows llama cuando cambia el sonido.</summary>
+    internal object Listener => _watcher;
+
     private IMMDeviceEnumerator Enumerator()
     {
         if (_enumerator is not null) return _enumerator;
         _enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        lock (Listening) Listening.Add(_watcher);
         _enumerator.RegisterEndpointNotificationCallback(_watcher);
         return _enumerator;
     }

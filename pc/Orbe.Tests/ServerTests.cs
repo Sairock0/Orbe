@@ -253,7 +253,7 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
-    public async Task El_volumen_es_el_del_programa_si_tiene_y_si_no_el_general()
+    public async Task Los_botones_del_telefono_cambian_el_reproductor_de_delante_y_si_no_el_general()
     {
         _media.Player = Orbe.Media.Players.Spotify;
         using var phone = Phone();
@@ -263,13 +263,39 @@ public sealed class ServerTests : IDisposable
 
         await phone.SendAsync(new() { ["t"] = "media", ["a"] = "voldown" });
         await Until(() => _media.Volumes.Count == 1);
-        Assert.Equal(["voldown"], _media.Volumes);
+        Assert.Equal(["voldown Spotify"], _media.Volumes);
         Assert.Empty(_sink.Log); // Spotify: no se toca el volumen general.
 
-        _media.Player = Orbe.Media.Players.Stremio;
+        _media.Player = Orbe.Media.Players.Other;
+        _media.Behind = "Spotify";
         await phone.SendAsync(new() { ["t"] = "media", ["a"] = "volup" });
         await Until(() => _sink.Log.Length == 2);
-        Assert.Equal(["AF+", "AF-"], _sink.Log); // Stremio: la tecla de subir volumen de siempre.
+        Assert.Equal(["AF+", "AF-"], _sink.Log); // Sin reproductor delante: la tecla de subir volumen de siempre.
+        Assert.Single(_media.Volumes);
+    }
+
+    [Fact]
+    public async Task Los_botones_de_Multimedia_cambian_un_programa_y_nunca_el_general()
+    {
+        _media.Player = Orbe.Media.Players.Stremio;
+        using var phone = Phone();
+        await phone.PairAsync();
+        await Until(() => _server.IsConnected(phone.Id));
+
+        await phone.SendAsync(new() { ["t"] = "media", ["a"] = "voldown", ["app"] = 1 });
+        var answer = await phone.ReadUntilAsync("volume");
+        Assert.Equal(("Stremio", 45, false), ((string?)answer["name"], (int)answer["level"]!, (bool)answer["muted"]!));
+
+        _media.Player = Orbe.Media.Players.Other;
+        _media.Behind = "Spotify"; // Suena de fondo.
+        await phone.SendAsync(new() { ["t"] = "media", ["a"] = "volup", ["app"] = 1 });
+        Assert.Equal("Spotify", (string?)(await phone.ReadUntilAsync("volume"))["name"]);
+
+        _media.Behind = null; // No suena nada: se avisa, sin tocar el volumen general.
+        await phone.SendAsync(new() { ["t"] = "media", ["a"] = "volup", ["app"] = 1 });
+        Assert.Null((await phone.ReadUntilAsync("volume"))["name"]);
+        Assert.Equal(["voldown Stremio", "volup Spotify"], _media.Volumes);
+        Assert.Empty(_sink.Log);
     }
 
     [Fact]
