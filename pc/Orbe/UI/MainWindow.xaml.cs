@@ -4,7 +4,6 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Orbe.Net;
 using Orbe.Platform;
 using Orbe.Security;
 using QRCoder;
@@ -16,26 +15,32 @@ public partial class MainWindow : Window
     private readonly App _app;
     private readonly StartupOptions _options;
     private readonly DispatcherTimer _renew = new() { Interval = PairingGate.Lifetime - TimeSpan.FromSeconds(30) };
-    private OrbeServer? _server;
-    private string _knownPhones = "";
 
-    internal MainWindow(App app, OrbeServer? server, StartupOptions options)
+    internal MainWindow(App app, StartupOptions options)
     {
         InitializeComponent();
-        (_app, _server, _options) = (app, server, options);
-        ApplyTexts();
+        (_app, _options) = (app, options);
         AutostartBox.IsChecked = Autostart.Enabled;
-        _renew.Tick += (_, _) => ShowCode();
-        Closed += (_, _) =>
-        {
-            _renew.Stop();
-            _server?.Pairing.Close();
-        };
+        _renew.Tick += (_, _) => _app.Send("code");
+        Closed += (_, _) => _renew.Stop();
         SourceInitialized += (_, _) => DarkTitleBar();
-        ShowPanel();
     }
 
-    internal void ApplyTexts()
+    /// <summary>Pinta lo que cuenta el programa en segundo plano.</summary>
+    internal void Apply(PcState state)
+    {
+        ApplyTexts();
+        FirewallPanel.Visibility = state.Listening ? Visibility.Collapsed : Visibility.Visible;
+        MainPanel.Visibility = state.Listening ? Visibility.Visible : Visibility.Collapsed;
+        if (!state.Listening) return;
+        if (state.PairingUri is { } uri) ShowCode(uri);
+
+        Phones.Children.Clear();
+        if (state.Phones.Count == 0) Phones.Children.Add(new TextBlock { Text = Texts.NoPhones, Foreground = Brush("Soft") });
+        foreach (var phone in state.Phones.OrderByDescending(p => p.Connected).ThenByDescending(p => p.LastSeen)) Phones.Children.Add(Row(phone));
+    }
+
+    private void ApplyTexts()
     {
         ScanTitle.Text = Texts.Scan;
         ScanHelp.Text = Texts.ScanHelp;
@@ -46,19 +51,9 @@ public partial class MainWindow : Window
         FirewallAllow.Content = Texts.FirewallAllow;
         FirewallSkip.Content = Texts.FirewallSkip;
         LanguageButton.Content = Texts.OtherLanguage;
-        if (IsLoaded) Refresh();
     }
 
-    private void OnLanguage(object sender, RoutedEventArgs e) => _app.SwitchLanguage();
-
-    private void ShowPanel()
-    {
-        FirewallPanel.Visibility = _server is null ? Visibility.Visible : Visibility.Collapsed;
-        MainPanel.Visibility = _server is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_server is null) return;
-        _renew.Start();
-        Refresh(newCode: true);
-    }
+    private void OnLanguage(object sender, RoutedEventArgs e) => _app.Send("language");
 
     private async void OnAllowFirewall(object sender, RoutedEventArgs e)
     {
@@ -69,18 +64,14 @@ public partial class MainWindow : Window
         if (allowed) OnSkipFirewall(sender, e);
     }
 
-    private void OnSkipFirewall(object sender, RoutedEventArgs e)
-    {
-        _server = _app.StartServer();
-        if (_server is not null) ShowPanel();
-    }
+    private void OnSkipFirewall(object sender, RoutedEventArgs e) => _app.Send("listen");
 
     private void OnAutostart(object sender, RoutedEventArgs e) => Autostart.Enabled = AutostartBox.IsChecked == true;
 
-    private void ShowCode()
+    private void ShowCode(string uri)
     {
-        var uri = _server!.PairingUri();
-        if (_options.PairFile is { } file) File.WriteAllText(file, uri);
+        _renew.Stop(); // La cuenta empieza de cero con cada código.
+        _renew.Start();
         using var data = QRCodeGenerator.GenerateQrCode(uri, QRCodeGenerator.ECCLevel.L);
         var png = new PngByteQRCode(data).GetGraphic(8, [0x15, 0x18, 0x21], [0xE9, 0xEE, 0xF6], drawQuietZones: false);
         var image = new BitmapImage();
@@ -92,40 +83,21 @@ public partial class MainWindow : Window
         Qr.Source = image;
     }
 
-    /// <summary>Actualiza la lista de teléfonos. El código es de un solo uso: si alguien se empareja, sale uno nuevo.</summary>
-    internal void Refresh(bool newCode = false)
+    private Border Row(PhoneRow phone)
     {
-        if (_server is null) return;
-        var devices = _server.Config.Devices;
-        var phones = string.Join('|', devices.Select(d => d.SecretHash));
-        if (newCode || phones != _knownPhones) ShowCode();
-        _knownPhones = phones;
-
-        Phones.Children.Clear();
-        if (devices.Count == 0)
-        {
-            Phones.Children.Add(new TextBlock { Text = Texts.NoPhones, Foreground = Brush("Soft") });
-            return;
-        }
-        foreach (var d in devices.OrderByDescending(d => _server.IsConnected(d.Id)).ThenByDescending(d => d.LastSeen)) Phones.Children.Add(Row(d));
-    }
-
-    private Border Row(PairedDevice device)
-    {
-        var connected = _server!.IsConnected(device.Id);
         var remove = new Button { Content = Texts.Remove, VerticalAlignment = VerticalAlignment.Center };
-        System.Windows.Automation.AutomationProperties.SetName(remove, $"{Texts.Remove} {device.Name}");
-        remove.Click += (_, _) => _server.Forget(device.Id);
+        System.Windows.Automation.AutomationProperties.SetName(remove, $"{Texts.Remove} {phone.Name}");
+        remove.Click += (_, _) => _app.Send("remove", phone.Id);
         DockPanel.SetDock(remove, Dock.Right);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock
         {
-            Text = device.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap
+            Text = phone.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap
         });
         text.Children.Add(new TextBlock
         {
-            Text = connected ? Texts.Connected : Texts.LastSeen(device.LastSeen.ToLocalTime()),
-            Foreground = Brush(connected ? "Good" : "Soft"), FontSize = 13, Margin = new Thickness(0, 2, 0, 0)
+            Text = phone.Connected ? Texts.Connected : Texts.LastSeen(phone.LastSeen.ToLocalTime()),
+            Foreground = Brush(phone.Connected ? "Good" : "Soft"), FontSize = 13, Margin = new Thickness(0, 2, 0, 0)
         });
         var panel = new DockPanel();
         panel.Children.Add(remove);

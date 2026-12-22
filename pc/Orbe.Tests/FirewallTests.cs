@@ -9,21 +9,25 @@ public class FirewallTests
     private const string Mine = @"C:\Orbe\salida\Orbe.exe", Other = @"C:\Orbe\bin\Orbe.exe";
     private const int Tcp = 6, Udp = 17, Block = 0, Allow = 1, Port = 48620;
 
-    public sealed class Rule
+    public sealed class Rule : IFirewallRule
     {
-        public string Name { get; set; } = "Orbe";
+        public string? Name { get; set; } = "Orbe";
+        public string? Description { get; set; }
+        public string? RemoteAddresses { get; set; }
+        public int Profiles { get; set; }
         public string? ApplicationName { get; set; }
         public int Action { get; set; } = Allow;
         public int Direction { get; set; } = 1;
         public bool Enabled { get; set; } = true;
         public int Protocol { get; set; } = Tcp;
-        public string LocalPorts { get; set; } = "*";
+        public string? LocalPorts { get; set; } = "*";
     }
 
     /// <summary>Como Windows: borra por nombre, y si hay varias iguales quita solo la primera.</summary>
-    public sealed class Rules(params Rule[] rules) : IEnumerable
+    public sealed class Rules(params Rule[] rules) : IFirewallRules
     {
         public List<Rule> All { get; } = [.. rules];
+        public void Add(IFirewallRule rule) => All.Add((Rule)rule);
         public void Remove(string name) => All.Remove(All.First(r => r.Name == name));
         public IEnumerator GetEnumerator() => All.ToArray().GetEnumerator();
     }

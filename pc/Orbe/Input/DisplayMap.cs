@@ -22,18 +22,15 @@ public interface IDisplayMap
 }
 
 /// <summary>Lista de monitores, actualizada cuando cambia la configuración de pantallas.</summary>
-public sealed class DisplayMap : IDisplayMap, IDisposable
+public sealed class DisplayMap : IDisplayMap
 {
     private volatile IReadOnlyList<Display> _all = Read();
-
-    public DisplayMap() => Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnChanged;
 
     public IReadOnlyList<Display> All => _all;
     public event Action? Changed;
 
-    public void Dispose() => Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnChanged;
-
-    private void OnChanged(object? sender, EventArgs e)
+    /// <summary>Windows avisa de que cambiaron las pantallas (se encendió la TV, otra resolución…).</summary>
+    public void Refresh()
     {
         _all = Read();
         Changed?.Invoke();
