@@ -145,13 +145,13 @@ public sealed class OrbeServer : IDisposable
     private void ReceiveUdp()
     {
         var buffer = new byte[256];
-        EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+        var from = new SocketAddress(AddressFamily.InterNetwork); // Se reutiliza: recibir movimiento no crea basura que limpiar.
         while (!_stop.IsCancellationRequested)
         {
             int length;
             try
             {
-                length = _udp.ReceiveFrom(buffer, ref from);
+                length = _udp.ReceiveFrom(buffer, SocketFlags.None, from);
             }
             catch (ObjectDisposedException)
             {
@@ -175,7 +175,7 @@ public sealed class OrbeServer : IDisposable
     }
 
     // El teléfono pregunta "¿dónde está mi PC?" cuando el router cambió la dirección.
-    private void Answer(ReadOnlySpan<byte> packet, EndPoint to)
+    private void Answer(ReadOnlySpan<byte> packet, SocketAddress to)
     {
         Span<byte> reply = stackalloc byte[30];
         packet.CopyTo(reply);
@@ -183,7 +183,7 @@ public sealed class OrbeServer : IDisposable
         BinaryPrimitives.WriteUInt16BigEndian(reply[28..], (ushort)Port);
         try
         {
-            _udp.SendTo(reply, to);
+            _udp.SendTo(reply, SocketFlags.None, to);
         }
         catch (SocketException)
         {

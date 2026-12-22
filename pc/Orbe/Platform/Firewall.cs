@@ -1,3 +1,4 @@
+using System.Collections;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -11,13 +12,13 @@ public static class Firewall
     private const int Tcp = 6, Udp = 17, Inbound = 1, Block = 0, Allow = 1, AllProfiles = 0x7FFFFFFF;
 
     private static string RuleName(int protocol) => protocol == Tcp ? "Orbe (TCP)" : "Orbe (UDP)";
-    private static dynamic Create(string progId) => Activator.CreateInstance(Type.GetTypeFromProgID(progId, throwOnError: true)!)!;
+    private static T Create<T>(string progId) => (T)Activator.CreateInstance(Type.GetTypeFromProgID(progId, throwOnError: true)!)!;
 
     public static bool IsAllowed(int port)
     {
         try
         {
-            return Allows(Create("HNetCfg.FwPolicy2").Rules, Environment.ProcessPath!, port);
+            return Allows(Create<IFirewallPolicy>("HNetCfg.FwPolicy2").Rules, Environment.ProcessPath!, port);
         }
         catch (COMException)
         {
@@ -29,14 +30,14 @@ public static class Firewall
     /// Hay permiso si este programa, en esta carpeta, tiene sus reglas de TCP y UDP para el puerto y ningún bloqueo.
     /// Se buscan por programa y no por nombre: otra copia de Orbe tiene reglas con el mismo nombre.
     /// </summary>
-    public static bool Allows(dynamic rules, string path, int port)
+    public static bool Allows(IFirewallRules rules, string path, int port)
     {
         bool tcp = false, udp = false;
-        foreach (var rule in rules)
+        foreach (IFirewallRule rule in rules)
         {
             if (!IsFor(rule, path) || !rule.Enabled || rule.Direction != Inbound) continue;
             if (rule.Action == Block) return false; // Un bloqueo gana a cualquier permiso.
-            if (rule.Action != Allow || (string)rule.LocalPorts != port.ToString()) continue;
+            if (rule.Action != Allow || rule.LocalPorts != port.ToString()) continue;
             if (rule.Protocol == Tcp) tcp = true;
             else if (rule.Protocol == Udp) udp = true;
         }
@@ -47,10 +48,10 @@ public static class Firewall
     /// Quita las reglas de este programa. Windows solo borra por nombre y los nombres se repiten (otra copia de Orbe
     /// en otra carpeta), así que antes se le pone a cada una un nombre único.
     /// </summary>
-    public static void RemoveOwn(dynamic rules, string path)
+    public static void RemoveOwn(IFirewallRules rules, string path)
     {
-        var own = new List<dynamic>();
-        foreach (var rule in rules)
+        var own = new List<IFirewallRule>();
+        foreach (IFirewallRule rule in rules)
             if (IsFor(rule, path)) own.Add(rule);
         foreach (var rule in own)
         {
@@ -60,8 +61,8 @@ public static class Firewall
         }
     }
 
-    private static bool IsFor(dynamic rule, string path) =>
-        string.Equals((string?)rule.ApplicationName, path, StringComparison.OrdinalIgnoreCase);
+    private static bool IsFor(IFirewallRule rule, string path) =>
+        string.Equals(rule.ApplicationName, path, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Abre el aviso de administrador de Windows. Devuelve false si la persona lo rechaza.</summary>
     public static async Task<bool> RequestAsync(int port)
@@ -88,7 +89,7 @@ public static class Firewall
         try
         {
             var path = Environment.ProcessPath!;
-            var rules = Create("HNetCfg.FwPolicy2").Rules;
+            var rules = Create<IFirewallPolicy>("HNetCfg.FwPolicy2").Rules;
 
             // Si antes se pulsó "Cancelar" en el aviso de Windows, quedó una regla que bloquea a Orbe y gana a las demás.
             // Solo se tocan las reglas de esta copia: las de otra copia de Orbe se dejan como están.
@@ -96,7 +97,7 @@ public static class Firewall
 
             foreach (var protocol in new[] { Tcp, Udp })
             {
-                var rule = Create("HNetCfg.FWRule");
+                var rule = Create<IFirewallRule>("HNetCfg.FWRule");
                 rule.Name = RuleName(protocol);
                 rule.Description = "Permite que tu teléfono controle este PC desde la red local.";
                 rule.ApplicationName = path;
@@ -116,4 +117,36 @@ public static class Firewall
             return 1;
         }
     }
+}
+
+// Solo lo que se usa de las interfaces del firewall de Windows (netfw.h), con el número de cada miembro. Usarlas con
+// "dynamic" sería más corto, pero carga un compilador entero y deja 20 MB ocupados mientras Orbe esté abierto.
+
+[ComImport, Guid("98325047-C671-4174-8D81-DEFCD3F03186"), InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+public interface IFirewallPolicy
+{
+    [DispId(7)] IFirewallRules Rules { get; }
+}
+
+[ComImport, Guid("9C4C6277-5027-441E-AFAE-CA1F542DA009"), InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+public interface IFirewallRules : IEnumerable
+{
+    [DispId(2)] void Add(IFirewallRule rule);
+    [DispId(3)] void Remove(string name);
+    [DispId(-4)] new IEnumerator GetEnumerator();
+}
+
+[ComImport, Guid("AF230D27-BABA-4E42-ACED-F524F22CFCE2"), InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+public interface IFirewallRule
+{
+    [DispId(1)] string? Name { get; set; }
+    [DispId(2)] string? Description { get; set; }
+    [DispId(3)] string? ApplicationName { get; set; }
+    [DispId(5)] int Protocol { get; set; }
+    [DispId(6)] string? LocalPorts { get; set; }
+    [DispId(9)] string? RemoteAddresses { get; set; }
+    [DispId(11)] int Direction { get; set; }
+    [DispId(14)] bool Enabled { get; set; }
+    [DispId(16)] int Profiles { get; set; }
+    [DispId(18)] int Action { get; set; }
 }

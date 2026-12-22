@@ -3,6 +3,10 @@ namespace Orbe.Platform;
 /// <summary>Opciones de arranque. Las de prueba no tocan la configuración real.</summary>
 public sealed record StartupOptions(string DataDirectory, int Port, bool Minimized, bool SkipFirewall, bool Simulate, string? PairFile)
 {
+    /// <summary>Argumentos para abrir la ventana de este mismo programa en otro proceso.</summary>
+    internal IEnumerable<string> ForWindow() =>
+        [UI.WindowProcess.Argument, "--data", DataDirectory, "--port", Port.ToString(), .. PairFile is null ? Array.Empty<string>() : ["--pair-file", PairFile]];
+
     public static StartupOptions Parse(string[] args)
     {
         string? Value(string name)
