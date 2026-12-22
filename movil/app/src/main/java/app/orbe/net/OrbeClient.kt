@@ -49,6 +49,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private val _cursor = MutableStateFlow<String?>(null)
     private val _latency = MutableStateFlow<Int?>(null)
     private val _media = MutableStateFlow<Media?>(null)
+    private val _sound = MutableStateFlow<Sound?>(null)
     val link: StateFlow<Link> = _link.asStateFlow()
     val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
     /** Monitor donde está ahora el puntero. */
@@ -56,6 +57,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
     val latency: StateFlow<Int?> = _latency.asStateFlow()
     /** Null si el PC es anterior a 0.4.0 y no lo dice. */
     val media: StateFlow<Media?> = _media.asStateFlow()
+    /** Null si el PC es anterior a 0.5.0 y no lo dice. */
+    val sound: StateFlow<Sound?> = _sound.asStateFlow()
 
     private var attempt: Attempt? = null
     @Volatile private var session: Session? = null
@@ -90,9 +93,11 @@ class OrbeClient(context: Context, private val store: PcStore) {
         runCatching { wifiLock?.release() }
     }
 
-    fun setTv(screen: String) {
+    fun setTv(screen: String) = remember { copy(tv = screen) }
+
+    private fun remember(change: Pc.() -> Pc) {
         val online = _link.value as? Link.Online ?: return
-        val pc = online.pc.copy(tv = screen)
+        val pc = online.pc.change()
         store.save(pc)
         _link.value = Link.Online(pc)
     }
@@ -135,6 +140,19 @@ class OrbeClient(context: Context, private val store: PcStore) {
      */
     fun volume(action: String) {
         if (_media.value?.can?.contains(action) == true) send("media") { put("a", action) } else key(action)
+    }
+
+    /** Pasa el sonido del PC a otra salida. El PC contesta con el estado nuevo. */
+    fun output(id: String) = send("sound") { put("a", "output").put("d", id) }
+    fun level(percent: Int) = send("sound") { put("a", "level").put("v", percent) }
+    fun muted(on: Boolean) = send("sound") { put("a", "mute").put("on", if (on) 1 else 0) }
+
+    /** Al ir a la TV el sonido va con el puntero; al volver, regresa a la salida que había. */
+    fun follow(tv: Screen, toTv: Boolean) {
+        val sound = _sound.value ?: return
+        val target = sound.follow(tv, toTv, (_link.value as? Link.Online)?.pc?.soundBefore) ?: return
+        if (toTv) remember { copy(soundBefore = sound.now) }
+        output(target)
     }
 
     /** [action]: "lock", "screen", "sleep", "restart", "shutdown" o "signout". */
@@ -259,8 +277,9 @@ class OrbeClient(context: Context, private val store: PcStore) {
         private fun welcome(m: JSONObject) {
             val secret = if (m.isNull("secret")) pc.secret else m.getString("secret")
             val wake = m.optJSONObject("wake")
+            val saved = store.all().find { it.id == pc.id }
             pc = pc.copy(
-                secret = secret, name = m.getJSONObject("pc").getString("name"), tv = store.all().find { it.id == pc.id }?.tv ?: pc.tv,
+                secret = secret, name = m.getJSONObject("pc").getString("name"), tv = saved?.tv ?: pc.tv, soundBefore = saved?.soundBefore,
                 mac = wake?.optString("mac")?.ifEmpty { null } ?: pc.mac, broadcast = wake?.optString("bcast")?.ifEmpty { null } ?: pc.broadcast,
             )
             token = null
@@ -269,6 +288,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
             _screens.value = readScreens(m.getJSONArray("displays"))
             _cursor.value = if (m.isNull("cursor")) null else m.getString("cursor")
             _media.value = m.optJSONObject("media")?.let(::readMedia)
+            _sound.value = m.optJSONObject("sound")?.let(Sound::from)
         }
 
         private fun onMessage(m: JSONObject) {
@@ -276,6 +296,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
                 "displays" -> _screens.value = readScreens(m.getJSONArray("list"))
                 "cursor" -> _cursor.value = m.optString("d")
                 "media" -> _media.value = readMedia(m)
+                "sound" -> _sound.value = Sound.from(m)
             }
         }
     }

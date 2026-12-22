@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -98,5 +99,22 @@ fun Key(
             if (icon != null) Icon(painterResource(icon), if (label == null) description else null, Modifier.size(iconSize), tint = ink)
             if (label != null) Text(label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** Botón con el icono encima del nombre: así caben varios en una fila sin cortar el texto. */
+@Composable
+internal fun ToolKey(onPress: () -> Unit, icon: Int, label: String, vibrate: Boolean, modifier: Modifier, small: Boolean = false) {
+    val haptic = LocalHapticFeedback.current
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Tone.Key)
+            .clickable(role = Role.Button, indication = ripple(), interactionSource = null) {
+                if (vibrate) haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                onPress()
+            }.padding(horizontal = 4.dp, vertical = if (small) 5.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (small) 2.dp else 4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(if (small) 20.dp else 22.dp), tint = Tone.Ink)
+        Text(label, color = Tone.Ink, fontSize = if (small) 11.sp else 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = if (small) 12.sp else 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

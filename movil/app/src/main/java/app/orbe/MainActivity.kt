@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -53,6 +54,23 @@ class MainActivity : ComponentActivity() {
 
     private fun open(intent: Intent?) {
         if (intent?.action == Intent.ACTION_VIEW) intent.dataString?.let(model::opened)
+    }
+
+    private var volumeAt = 0L
+
+    /** Los botones de volumen del teléfono cambian el del PC, a un ritmo parecido al de mantener pulsada una tecla. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val action = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> "volup"
+            KeyEvent.KEYCODE_VOLUME_DOWN -> "voldown"
+            else -> return super.dispatchKeyEvent(event)
+        }
+        if (!model.settings.value.phoneVolume || model.client.link.value !is Link.Online) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && (event.repeatCount == 0 || event.eventTime - volumeAt >= 90)) {
+            volumeAt = event.eventTime
+            model.client.volume(action)
+        }
+        return true
     }
 
     override fun onStart() {
