@@ -110,8 +110,8 @@ internal sealed class Background
     }
 
     // En pruebas el volumen de los programas se anota en vez de cambiarlo.
-    private void SimulatedVolume(string action) =>
-        File.AppendAllText(Path.Combine(_options.DataDirectory, "entrada.log"), $"{DateTime.Now:HH:mm:ss.fff} appvolume {action}\n");
+    private void SimulatedVolume(string action, string program) =>
+        File.AppendAllText(Path.Combine(_options.DataDirectory, "entrada.log"), $"{DateTime.Now:HH:mm:ss.fff} appvolume {action} {program}\n");
 
     private IAudioOutputs CreateSound()
     {

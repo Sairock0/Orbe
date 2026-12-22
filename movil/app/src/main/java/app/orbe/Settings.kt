@@ -7,7 +7,7 @@ data class Settings(
     val speed: Float = 1f, val scroll: Float = 1f, val natural: Boolean = true, val clickButtons: Boolean = false,
     val vibrate: Boolean = true, val awake: Boolean = true,
     /** Flechas y OK en Navegación, y los atajos de su fila (identificadores de Shortcut). */
-    val arrows: Boolean = true, val shortcuts: Set<String> = setOf("pgup", "pgdn", "nexttab", "fullscreen"),
+    val arrows: Boolean = true, val shortcuts: Set<String> = setOf("nexttab", "closetab", "reload", "desktop", "tab"),
     /** Los botones de volumen del teléfono cambian el del PC. */
     val phoneVolume: Boolean = true,
     /** Al ir a la TV, el sonido va con el puntero. */

@@ -11,6 +11,13 @@ import kotlin.concurrent.thread
 /** Un monitor del PC. */
 data class Screen(val id: String, val name: String, val primary: Boolean, val tv: Boolean)
 
+/** A qué programa del PC se le cambió el volumen y cómo quedó. [name] null: no suena ninguno. */
+data class ProgramVolume(val name: String?, val level: Int, val muted: Boolean) {
+    companion object {
+        fun from(o: JSONObject) = ProgramVolume(if (o.isNull("name")) null else o.optString("name").ifBlank { null }, o.optInt("level").coerceIn(0, 100), o.optBoolean("muted"))
+    }
+}
+
 /**
  * El reproductor que hay delante en el PC. [app] vacío: ninguno conocido (se usan las teclas multimedia).
  * [can]: acciones que entiende ("play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "skip").

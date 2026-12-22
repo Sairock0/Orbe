@@ -11,8 +11,7 @@ public sealed record Player(string Id, string Name, IReadOnlyDictionary<string, 
     public static readonly string[] Actions = ["play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "skip"];
 
     /// <summary>
-    /// Siempre disponibles: el volumen del programa si se puede y si no el general. Al verlas en la lista,
-    /// el teléfono manda los botones de volumen como acción multimedia (desde 0.4.2).
+    /// Siempre disponibles. Al verlas en la lista, el teléfono manda los botones de volumen como acción multimedia (desde 0.4.2).
     /// </summary>
     public static readonly string[] Volume = ["volup", "voldown", "mute"];
 
@@ -33,7 +32,7 @@ public static class Players
     {
         ["play"] = new(Space), ["back"] = new(Left), ["forward"] = new(Right), ["next"] = K('N', Shift),
         ["fullscreen"] = K('F'), ["subtitles"] = K('S'), ["audio"] = K('A')
-    });
+    }, OwnVolume: true);
 
     // YouTube: J y L saltan 10 s (las flechas solo 5).
     public static readonly Player YouTube = new("youtube", "YouTube", new Dictionary<string, Combo>

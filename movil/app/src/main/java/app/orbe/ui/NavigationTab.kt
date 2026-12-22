@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,26 +98,29 @@ fun NavigationTab(model: MainViewModel, wide: Boolean) {
             }
         }
     } else {
-        Column(Modifier.fillMaxSize(), gap) {
-            Pad(model, hints = !used, onUse = { used = true }, Modifier.weight(1f))
-            if (settings.clickButtons) ClickButtons(model)
-            Shortcuts()
-            if (settings.arrows) Remote(model, settings.vibrate)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val remote = if (maxHeight < 500.dp) 148.dp else 180.dp // En un teléfono pequeño, el sitio es para el panel.
+            Column(Modifier.fillMaxSize(), gap) {
+                Pad(model, hints = !used, onUse = { used = true }, Modifier.weight(1f))
+                if (settings.clickButtons) ClickButtons(model)
+                Shortcuts()
+                if (settings.arrows) Remote(model, settings.vibrate, remote)
+            }
         }
     }
 }
 
 /** Como el mando de una tele: flechas y OK, con lo que más se usa a los lados. */
 @Composable
-private fun Remote(model: MainViewModel, vibrate: Boolean) {
+private fun Remote(model: MainViewModel, vibrate: Boolean, size: Dp = 180.dp) {
     val client = model.client
     val gap = Arrangement.spacedBy(10.dp)
-    Row(Modifier.fillMaxWidth().height(180.dp), gap) {
+    Row(Modifier.fillMaxWidth().height(size), gap) {
         Column(Modifier.weight(1f).fillMaxHeight(), gap) {
             ToolKey({ client.key("left", "alt") }, R.drawable.ic_back, stringResource(R.string.nav_back), vibrate, Modifier.weight(1f).fillMaxWidth())
             ToolKey({ client.key("esc") }, R.drawable.ic_close, "Esc", vibrate, Modifier.weight(1f).fillMaxWidth())
         }
-        Box(Modifier.size(180.dp).clip(CircleShape).background(Tone.Key)) {
+        Box(Modifier.size(size).clip(CircleShape).background(Tone.Key)) {
             @Composable
             fun Arrow(key: String, icon: Int, name: Int, side: Alignment) = Key(
                 { client.key(key) }, Modifier.align(side).size(64.dp, 60.dp), icon = icon, description = stringResource(name),

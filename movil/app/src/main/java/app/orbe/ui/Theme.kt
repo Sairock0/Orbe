@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -115,6 +116,11 @@ internal fun ToolKey(onPress: () -> Unit, icon: Int, label: String, vibrate: Boo
         verticalArrangement = Arrangement.spacedBy(if (small) 2.dp else 4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(painterResource(icon), null, Modifier.size(if (small) 20.dp else 22.dp), tint = Tone.Ink)
-        Text(label, color = Tone.Ink, fontSize = if (small) 11.sp else 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = if (small) 12.sp else 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val words = ' ' in label // Una palabra sola no se parte en dos líneas: si no cabe, se escribe más pequeña.
+        val size = if (small) 11.sp else 13.sp
+        Text(
+            label, color = Tone.Ink, autoSize = TextAutoSize.StepBased(8.sp, size, 0.5.sp), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+            lineHeight = if (small) 12.sp else 15.sp, softWrap = words, maxLines = if (words) 2 else 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }

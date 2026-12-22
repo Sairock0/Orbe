@@ -1,6 +1,7 @@
 package app.orbe
 
 import app.orbe.net.Output
+import app.orbe.net.ProgramVolume
 import app.orbe.net.Screen
 import app.orbe.net.Sound
 import app.orbe.ui.Shortcut
@@ -41,6 +42,11 @@ class SoundTest {
         assertNull(now("cascos").of(other))
         assertNull(now("cascos").follow(other, toTv = true, before = null))
         assertNull(now("cascos").of(null))
+    }
+
+    @Test fun `lee a que programa se le cambio el volumen`() {
+        assertEquals(ProgramVolume("Stremio", 45, false), ProgramVolume.from(JSONObject("""{"t":"volume","name":"Stremio","level":45,"muted":false}""")))
+        assertNull(ProgramVolume.from(JSONObject("""{"t":"volume","name":null,"level":0,"muted":false}""")).name)
     }
 
     @Test fun `los atajos de fabrica existen y caben en la fila`() {

@@ -22,12 +22,13 @@ public interface IMediaWatcher
     /// <summary>Se lee en el momento: el reproductor de delante ahora mismo.</summary>
     Player Foreground();
     MediaState Read();
-    /// <summary>Cambia el volumen del programa de delante, si usa el suyo propio. False: que use el volumen general.</summary>
-    bool Volume(string action);
+    /// <summary>Cambia el volumen de un programa: el reproductor de delante o, con <paramref name="background"/>, también el que suene de fondo.</summary>
+    /// <returns>Null si no hay ninguno.</returns>
+    ProgramVolume? Volume(string action, bool background);
 }
 
-/// <param name="simulate">En pruebas: anota el cambio de volumen en vez de hacerlo.</param>
-public sealed class MediaWatcher(Action<string>? simulate = null) : IMediaWatcher
+/// <param name="simulate">En pruebas: recibe la acción y el programa en vez de cambiarle el volumen.</param>
+public sealed class MediaWatcher(Action<string, string>? simulate = null) : IMediaWatcher
 {
     private readonly Lock _gate = new();
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
@@ -42,23 +43,17 @@ public sealed class MediaWatcher(Action<string>? simulate = null) : IMediaWatche
         return Players.Match(process, title);
     }
 
-    public bool Volume(string action)
+    public ProgramVolume? Volume(string action, bool background)
     {
         var (process, title) = ForegroundWindow();
-        if (!Players.Match(process, title).OwnVolume) return false;
-        if (simulate is not null)
-        {
-            simulate(action);
-            return true;
-        }
         try
         {
-            return AppVolume.Change(process, action);
+            return AppVolume.Change(action, process, Players.Match(process, title), background, simulate is null ? null : p => simulate(action, p));
         }
         catch (Exception e)
         {
             Log.Error("No se pudo cambiar el volumen del programa", e);
-            return false;
+            return null;
         }
     }
 
