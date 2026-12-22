@@ -38,6 +38,18 @@ Desde entonces, basta con tocar el icono de Orbe: se conecta solo. El teléfono 
 
 **Ir a la TV** lleva el puntero de un salto a la tele y lo señala con un anillo.
 
+## Pestañas
+
+- **Navegación:** el panel del ratón y un mando con flechas y OK. En **Ajustes** eliges los atajos de su fila o la quitas.
+- **Multimedia:** botones que se adaptan a Stremio, YouTube, Netflix, Spotify y VLC.
+- **Teclado:** escribir, teclas especiales y atajos.
+
+## Cambiar por dónde suena el PC
+
+El botón del altavoz, arriba, muestra en el teléfono las salidas de sonido del PC (tele, auriculares, altavoces…) y el volumen general. Toca una y el sonido pasa a ella; en la pantalla del PC no se abre nada. Si activas **Llevar el sonido a la TV**, cambia solo al pulsar **Ir a la TV** y vuelve a la salida de antes al regresar al monitor.
+
+Los botones de volumen del teléfono también cambian el del PC. Se puede desactivar en **Ajustes**.
+
 ## Encender el PC desde el teléfono
 
 El botón ⏻ de arriba bloquea, apaga la pantalla, suspende, reinicia, apaga o cierra la sesión.
@@ -127,6 +139,18 @@ From then on, just tap the Orbe icon: it connects by itself. The phone and the P
 | Three fingers up / down / sideways | All windows / desktop / switch window |
 
 **Go to TV** jumps the pointer straight to the TV and highlights it with a ring.
+
+## Tabs
+
+- **Navigation:** the mouse pad and a remote with arrows and OK. In **Settings** you can choose the shortcuts in its row, or remove it.
+- **Media:** buttons that adapt to Stremio, YouTube, Netflix, Spotify and VLC.
+- **Keyboard:** typing, special keys and shortcuts.
+
+## Choose where the PC sound plays
+
+The speaker button at the top shows the PC's sound outputs (TV, headphones, speakers…) and the master volume on your phone. Tap one and the sound moves there; nothing opens on the PC screen. If you turn on **Move the sound to the TV**, it switches by itself when you tap **Go to TV** and returns to the previous output when you go back to the monitor.
+
+The phone's volume buttons also change the PC volume. You can turn this off in **Settings**.
 
 ## Turn on the PC from your phone
 

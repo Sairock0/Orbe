@@ -12,11 +12,12 @@ public sealed class ServerTests : IDisposable
     private readonly RecordingInput _sink = new() { CurrentDisplay = FakeDisplays.Main };
     private readonly FakeDisplays _displays = new();
     private readonly FakeMedia _media = new();
+    private readonly FakeSound _sound = new();
     private readonly OrbeServer _server;
 
     public ServerTests()
     {
-        _server = new OrbeServer(new AppConfig(_dir), Identity.LoadOrCreate(_dir), _sink, _displays, 0, IPAddress.Loopback, _media);
+        _server = new OrbeServer(new AppConfig(_dir), Identity.LoadOrCreate(_dir), _sink, _displays, 0, IPAddress.Loopback, _media, _sound);
         _server.Start();
     }
 
@@ -269,5 +270,42 @@ public sealed class ServerTests : IDisposable
         await phone.SendAsync(new() { ["t"] = "media", ["a"] = "volup" });
         await Until(() => _sink.Log.Length == 2);
         Assert.Equal(["AF+", "AF-"], _sink.Log); // Stremio: la tecla de subir volumen de siempre.
+    }
+
+    [Fact]
+    public async Task El_telefono_ve_las_salidas_de_sonido_y_cambia_de_una_a_otra()
+    {
+        using var phone = Phone();
+        var sound = (await phone.PairAsync())!["sound"]!.AsObject();
+        Assert.Equal("cascos", (string?)sound["now"]);
+        Assert.Equal(["tele", "cascos"], sound["outputs"]!.AsArray().Select(o => (string?)o!["id"]));
+        Assert.Equal("screen", (string?)sound["outputs"]![0]!["kind"]);
+        await Until(() => _server.IsConnected(phone.Id));
+
+        await phone.SendAsync(new() { ["t"] = "sound", ["a"] = "output", ["d"] = "tele" });
+        while ((string?)(sound = (await phone.ReadUntilAsync("sound"))!)["now"] != "tele") { }
+
+        await phone.SendAsync(new() { ["t"] = "sound", ["a"] = "level", ["v"] = 65 });
+        await phone.SendAsync(new() { ["t"] = "sound", ["a"] = "mute", ["on"] = 1 });
+        while (!(bool)(sound = (await phone.ReadUntilAsync("sound"))!)["muted"]!) { }
+        Assert.Equal(65, (int)sound["level"]!);
+
+        _sound.Unplug("tele"); // La tele se apaga: el PC avisa sin que el teléfono pregunte.
+        while ((sound = (await phone.ReadUntilAsync("sound"))!)["outputs"]!.AsArray().Count != 1) { }
+        Assert.Equal("cascos", (string?)sound["now"]);
+        Assert.Empty(_sink.Log);
+    }
+
+    [Fact]
+    public async Task Un_fallo_del_sonido_no_corta_al_telefono()
+    {
+        _sound.Broken = true;
+        using var phone = Phone();
+        Assert.Null((await phone.PairAsync())!["sound"]);
+        await Until(() => _server.IsConnected(phone.Id));
+        await phone.SendAsync(new() { ["t"] = "sound", ["a"] = "output", ["d"] = "tele" });
+        await phone.SendAsync(new() { ["t"] = "key", ["k"] = "enter" });
+        await Until(() => _sink.Log.Length == 2);
+        Assert.Equal(["0D+", "0D-"], _sink.Log);
     }
 }

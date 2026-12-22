@@ -24,16 +24,18 @@ public sealed class OrbeServer : IDisposable
     private readonly TcpListener _tcp;
     private readonly Socket _udp;
     private readonly byte[] _pcId;
-    private Timer? _cursorTimer, _mediaTimer;
+    private Timer? _cursorTimer, _mediaTimer, _soundTimer;
     private string? _cursorDisplay, _mediaSent;
-    private int _mediaBusy;
+    private SoundState? _soundSent;
+    private int _mediaBusy, _soundBusy;
     private int _connections;
 
     public OrbeServer(AppConfig config, X509Certificate2 certificate, IInputSink input, IDisplayMap displays, int port = DefaultPort, IPAddress? bind = null,
-        IMediaWatcher? media = null)
+        IMediaWatcher? media = null, IAudioOutputs? sound = null)
     {
         (Config, _certificate, Input, Displays) = (config, certificate, input, displays);
         Media = media ?? new MediaWatcher();
+        Sound = sound ?? new AudioOutputs();
         _ = AppConfig.TryDecode(config.PcId, out _pcId);
         _tcp = new TcpListener(bind ?? IPAddress.Any, port);
         _tcp.Start();
@@ -50,6 +52,7 @@ public sealed class OrbeServer : IDisposable
     internal IInputSink Input { get; }
     internal IDisplayMap Displays { get; }
     internal IMediaWatcher Media { get; }
+    internal IAudioOutputs Sound { get; }
 
     /// <summary>Cambió la lista de teléfonos emparejados o conectados.</summary>
     public event Action? Changed;
@@ -64,6 +67,7 @@ public sealed class OrbeServer : IDisposable
         _ = Task.Run(AcceptAsync);
         _cursorTimer = new Timer(_ => CheckCursor(), null, 300, 300);
         _mediaTimer = new Timer(_ => CheckMedia(), null, 500, 500);
+        _soundTimer = new Timer(_ => CheckSound(), null, 500, 500);
         Displays.Changed += SendDisplays;
     }
 
@@ -223,6 +227,41 @@ public sealed class OrbeServer : IDisposable
         }
     }
 
+    /// <summary>Avisa a los teléfonos cuando cambian las salidas de sonido, la elegida o el volumen general.</summary>
+    internal void CheckSound()
+    {
+        if (_sessions.IsEmpty || Interlocked.Exchange(ref _soundBusy, 1) != 0) return;
+        try
+        {
+            var state = Sound.Read();
+            if (state == _soundSent) return;
+            _soundSent = state;
+            foreach (var s in _sessions.Values) s.Send(state.ToJson());
+        }
+        catch (Exception e)
+        {
+            Log.Error("Fallo al mirar las salidas de sonido", e);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _soundBusy, 0);
+        }
+    }
+
+    /// <summary>Para el saludo. Un fallo del sonido no puede impedir que el teléfono se conecte.</summary>
+    internal JsonObject? SoundJson()
+    {
+        try
+        {
+            return Sound.Read().ToJson();
+        }
+        catch (Exception e)
+        {
+            Log.Error("Fallo al mirar las salidas de sonido", e);
+            return null;
+        }
+    }
+
     private void CheckCursor()
     {
         if (_sessions.IsEmpty || Input.CurrentDisplay?.Id is not { } id || id == _cursorDisplay) return;
@@ -247,6 +286,7 @@ public sealed class OrbeServer : IDisposable
         Displays.Changed -= SendDisplays;
         _cursorTimer?.Dispose();
         _mediaTimer?.Dispose();
+        _soundTimer?.Dispose();
         _tcp.Dispose();
         _udp.Dispose();
         foreach (var s in _sessions.Values) s.Dispose();

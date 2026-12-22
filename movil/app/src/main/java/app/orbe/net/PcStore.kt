@@ -6,10 +6,14 @@ import org.json.JSONObject
 import java.util.UUID
 import androidx.core.content.edit
 
-/** Un PC emparejado. [secret] es la clave que nos dio ese PC; [mac] y [broadcast] sirven para encenderlo. */
+/**
+ * Un PC emparejado. [secret] es la clave que nos dio ese PC; [mac] y [broadcast] sirven para encenderlo.
+ * [soundBefore]: salida de sonido que tenía antes de pasar a la TV.
+ */
 data class Pc(
     val id: String, val name: String, val hosts: List<String>, val port: Int, val fingerprint: String,
     val secret: String, val tv: String? = null, val mac: String? = null, val broadcast: String? = null,
+    val soundBefore: String? = null,
 )
 
 /** PC guardados en el almacenamiento privado de la app, excluido de las copias de seguridad. */
@@ -32,6 +36,7 @@ class PcStore(context: Context) {
                 o.getString("id"), o.getString("name"), (0 until hosts.length()).map(hosts::getString), o.getInt("port"),
                 o.getString("fingerprint"), o.getString("secret"), o.optString("tv").ifEmpty { null },
                 o.optString("mac").ifEmpty { null }, o.optString("broadcast").ifEmpty { null },
+                o.optString("soundBefore").ifEmpty { null },
             )
         }
     }
@@ -46,7 +51,7 @@ class PcStore(context: Context) {
         putString("list", JSONArray(pcs.map {
             JSONObject().put("id", it.id).put("name", it.name).put("hosts", JSONArray(it.hosts)).put("port", it.port)
                 .put("fingerprint", it.fingerprint).put("secret", it.secret).put("tv", it.tv)
-                .put("mac", it.mac).put("broadcast", it.broadcast)
+                .put("mac", it.mac).put("broadcast", it.broadcast).put("soundBefore", it.soundBefore)
         }).toString())
     }
 }

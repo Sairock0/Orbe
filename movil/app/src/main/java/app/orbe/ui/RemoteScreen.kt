@@ -6,9 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,16 +14,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
@@ -44,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -81,7 +74,7 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
             TopBar(model, pc, reconnecting) { if (wide) Tabs(tab, Modifier) { tab = it } }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
-                    Tab.Control -> ControlTab(model, wide)
+                    Tab.Control -> NavigationTab(model, wide)
                     Tab.Media -> MediaTab(model, wide)
                     Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize(), wide)
                     Tab.Settings -> SettingsTab(model, pc)
@@ -110,8 +103,11 @@ private fun HideSystemBars(hide: Boolean) {
 private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @Composable RowScope.() -> Unit) {
     val screens by model.client.screens.collectAsStateWithLifecycle()
     val cursor by model.client.cursor.collectAsStateWithLifecycle()
+    val sound by model.client.sound.collectAsStateWithLifecycle()
+    val settings by model.settings.collectAsStateWithLifecycle()
     var choosing by remember { mutableStateOf(false) }
     var power by remember { mutableStateOf(false) }
+    var hearing by remember { mutableStateOf(false) }
     val tv = screens.find { it.id == pc.tv } ?: screens.find { it.tv }
 
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
@@ -127,15 +123,21 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @C
             Key(
                 {
                     val target = if (onTv) screens.find { it.primary && it.id != tv.id } ?: screens.first { it.id != tv.id } else tv
-                    if (target == null) choosing = true else model.client.jump(target.id)
+                    if (target == null) choosing = true
+                    else {
+                        model.client.jump(target.id)
+                        if (settings.soundFollows && tv != null) model.client.follow(tv, toTv = !onTv)
+                    }
                 },
                 icon = R.drawable.ic_tv, label = stringResource(if (onTv) R.string.go_back_from_tv else R.string.go_to_tv),
                 iconSize = 22.dp, color = if (onTv) Tone.KeyOn else Tone.Key,
             )
         }
+        if (sound != null) Key({ hearing = true }, icon = R.drawable.ic_speaker, description = stringResource(R.string.sound_title), iconSize = 22.dp)
         Key({ power = true }, icon = R.drawable.ic_power, description = stringResource(R.string.power), iconSize = 22.dp)
         tabs()
     }
+    sound?.let { if (hearing) SoundSheet(model, it, tv) { hearing = false } }
     if (power) PowerMenu(pc.name, onDismiss = { power = false }) {
         power = false
         model.client.power(it)
@@ -144,6 +146,7 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @C
         choosing = false
         model.client.setTv(it.id)
         model.client.jump(it.id)
+        if (settings.soundFollows) model.client.follow(it, toTv = true)
     }
 }
 
@@ -214,30 +217,6 @@ private fun Tabs(current: Tab, each: Modifier, onSelect: (Tab) -> Unit) = listOf
 }
 
 @Composable
-private fun ControlTab(model: MainViewModel, wide: Boolean) {
-    val settings by model.settings.collectAsStateWithLifecycle()
-    var used by rememberSaveable { mutableStateOf(false) }
-    val gap = Arrangement.spacedBy(10.dp)
-    if (wide) {
-        Row(Modifier.fillMaxSize(), gap) {
-            Column(Modifier.width(76.dp).fillMaxHeight(), gap) { PlaybackKeys(model, Modifier.weight(1f).fillMaxWidth()) }
-            Column(Modifier.weight(1f).fillMaxHeight(), gap) {
-                Pad(model, hints = !used, onUse = { used = true }, Modifier.weight(1f))
-                if (settings.clickButtons) ClickButtons(model)
-            }
-            Column(Modifier.width(76.dp).fillMaxHeight(), gap) { VolumeKeys(model, Modifier.weight(1f).fillMaxWidth(), loudFirst = true) }
-        }
-    } else {
-        Column(Modifier.fillMaxSize(), gap) {
-            Pad(model, hints = !used, onUse = { used = true }, Modifier.weight(1f))
-            if (settings.clickButtons) ClickButtons(model)
-            Row(Modifier.fillMaxWidth().height(62.dp), gap) { PlaybackKeys(model, Modifier.weight(1f).fillMaxHeight()) }
-            Row(Modifier.fillMaxWidth().height(62.dp), gap) { VolumeKeys(model, Modifier.weight(1f).fillMaxHeight(), loudFirst = false) }
-        }
-    }
-}
-
-@Composable
 internal fun Pad(
     model: MainViewModel, hints: Boolean, onUse: () -> Unit, modifier: Modifier,
     lines: List<Int> = listOf(R.string.pad_hint_move, R.string.pad_hint_tap, R.string.pad_hint_two),
@@ -269,64 +248,6 @@ internal fun Pad(
                     if (on) onUse()
                 }
             },
-        )
-    }
-}
-
-@Composable
-internal fun PlaybackKeys(model: MainViewModel, each: Modifier) {
-    val settings by model.settings.collectAsStateWithLifecycle()
-    val playing by model.client.media.collectAsStateWithLifecycle()
-    @Composable
-    fun media(action: String, icon: Int, name: Int, main: Boolean = false, repeat: Boolean = false) = Key(
-        { model.client.media(action) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate,
-        color = if (main) Tone.Accent else Tone.Key,
-        // Atenuado si el programa de delante no lo tiene (por ejemplo, "anterior" en Stremio).
-        ink = if (main) Tone.OnAccent else if (playing?.can?.contains(action) == false) Tone.Off else Tone.Ink,
-    )
-    // El PC traduce cada botón al atajo del programa de delante: J y L en YouTube, Alt+flechas en VLC…
-    media("prev", R.drawable.ic_prev, R.string.previous)
-    media("back", R.drawable.ic_back10, R.string.back10, repeat = true)
-    media("play", R.drawable.ic_play_pause, R.string.play_pause, main = true)
-    media("forward", R.drawable.ic_forward10, R.string.forward10, repeat = true)
-    media("next", R.drawable.ic_next, R.string.next)
-}
-
-@Composable
-internal fun VolumeKeys(model: MainViewModel, each: Modifier, loudFirst: Boolean) {
-    val settings by model.settings.collectAsStateWithLifecycle()
-    @Composable
-    fun volume(key: String, icon: Int, name: Int, repeat: Boolean) =
-        Key({ model.client.volume(key) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate)
-
-    if (loudFirst) volume("volup", R.drawable.ic_vol_up, R.string.volume_up, repeat = true)
-    volume("voldown", R.drawable.ic_vol_down, R.string.volume_down, repeat = true)
-    volume("mute", R.drawable.ic_mute, R.string.mute, repeat = false)
-    if (!loudFirst) volume("volup", R.drawable.ic_vol_up, R.string.volume_up, repeat = true)
-}
-
-/** Botones de clic opcionales: se pueden mantener pulsados para arrastrar con otro dedo en el panel. */
-@Composable
-private fun ClickButtons(model: MainViewModel) = Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.spacedBy(10.dp)) {
-    listOf("l" to R.string.left_click, "r" to R.string.right_click).forEach { (button, name) ->
-        var pressed by remember { mutableStateOf(false) }
-        val description = stringResource(name)
-        Box(
-            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(if (pressed) Tone.KeyOn else Tone.Key)
-                .semantics { contentDescription = description }
-                .pointerInput(button) {
-                    awaitEachGesture {
-                        awaitFirstDown().consume()
-                        pressed = true
-                        model.client.button(button, "down")
-                        try {
-                            waitForUpOrCancellation()
-                        } finally {
-                            pressed = false
-                            model.client.button(button, "up")
-                        }
-                    }
-                },
         )
     }
 }

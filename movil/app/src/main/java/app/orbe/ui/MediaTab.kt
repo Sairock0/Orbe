@@ -1,7 +1,6 @@
 package app.orbe.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,26 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,7 +82,7 @@ fun MediaTab(model: MainViewModel, wide: Boolean) {
                 NowPlaying(Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth().weight(1f), gap) { PlaybackKeys(model, Modifier.weight(1f).fillMaxHeight()) }
                 Extras()
-                Row(Modifier.fillMaxWidth().height(56.dp), gap) { VolumeKeys(model, Modifier.weight(1f).fillMaxHeight(), loudFirst = false) }
+                Row(Modifier.fillMaxWidth().height(56.dp), gap) { VolumeKeys(model, Modifier.weight(1f).fillMaxHeight()) }
             }
             MiniPad(Modifier.weight(1f).fillMaxHeight())
         }
@@ -101,25 +91,39 @@ fun MediaTab(model: MainViewModel, wide: Boolean) {
             NowPlaying(Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth().height(72.dp), gap) { PlaybackKeys(model, Modifier.weight(1f).fillMaxHeight()) }
             Extras()
-            Row(Modifier.fillMaxWidth().height(56.dp), gap) { VolumeKeys(model, Modifier.weight(1f).fillMaxHeight(), loudFirst = false) }
+            Row(Modifier.fillMaxWidth().height(56.dp), gap) { VolumeKeys(model, Modifier.weight(1f).fillMaxHeight()) }
             MiniPad(Modifier.weight(1f))
         }
     }
 }
 
-/** Botón con el icono encima del nombre: así caben hasta cuatro en una fila sin cortar el texto. */
 @Composable
-private fun ToolKey(onPress: () -> Unit, icon: Int, label: String, vibrate: Boolean, modifier: Modifier) {
-    val haptic = LocalHapticFeedback.current
-    Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Tone.Key)
-            .clickable(role = Role.Button, indication = ripple(), interactionSource = null) {
-                if (vibrate) haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                onPress()
-            }.padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Tone.Ink)
-        Text(label, color = Tone.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
+private fun PlaybackKeys(model: MainViewModel, each: Modifier) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val playing by model.client.media.collectAsStateWithLifecycle()
+    @Composable
+    fun media(action: String, icon: Int, name: Int, main: Boolean = false, repeat: Boolean = false) = Key(
+        { model.client.media(action) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate,
+        color = if (main) Tone.Accent else Tone.Key,
+        // Atenuado si el programa de delante no lo tiene (por ejemplo, "anterior" en Stremio).
+        ink = if (main) Tone.OnAccent else if (playing?.can?.contains(action) == false) Tone.Off else Tone.Ink,
+    )
+    // El PC traduce cada botón al atajo del programa de delante: J y L en YouTube, Alt+flechas en VLC…
+    media("prev", R.drawable.ic_prev, R.string.previous)
+    media("back", R.drawable.ic_back10, R.string.back10, repeat = true)
+    media("play", R.drawable.ic_play_pause, R.string.play_pause, main = true)
+    media("forward", R.drawable.ic_forward10, R.string.forward10, repeat = true)
+    media("next", R.drawable.ic_next, R.string.next)
+}
+
+@Composable
+private fun VolumeKeys(model: MainViewModel, each: Modifier) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    @Composable
+    fun volume(key: String, icon: Int, name: Int, repeat: Boolean) =
+        Key({ model.client.volume(key) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate)
+
+    volume("voldown", R.drawable.ic_vol_down, R.string.volume_down, repeat = true)
+    volume("mute", R.drawable.ic_mute, R.string.mute, repeat = false)
+    volume("volup", R.drawable.ic_vol_up, R.string.volume_up, repeat = true)
 }

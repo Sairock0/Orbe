@@ -22,7 +22,7 @@
     <string name="error_removed">%1$s ya no reconoce este teléfono. Vuelve a escanear su código.</string>
     <string name="error_identity">%1$s no coincide con el PC que emparejaste. Si reinstalaste Orbe, vuelve a escanear su código.</string>
     <string name="error_version">La app y el PC tienen versiones distintas. Actualiza las dos.</string>
-    <string name="tab_control">Control</string>
+    <string name="tab_control">Navegación</string>
     <string name="tab_keyboard">Teclado</string>
     <string name="tab_settings">Ajustes</string>
     <string name="pad_hint_move">Desliza para mover</string>
@@ -30,7 +30,7 @@
     <string name="pad_hint_two">Dos dedos: desplazar o clic derecho</string>
     <string name="pad_description">Panel táctil</string>
     <string name="go_to_tv">Ir a la TV</string>
-    <string name="go_back_from_tv">Volver al monitor</string>
+    <string name="go_back_from_tv">Al monitor</string>
     <string name="pick_tv">Elige tu TV</string>
     <string name="pick_tv_body">El botón de arriba saltará a esta pantalla.</string>
     <string name="previous">Anterior</string>
@@ -105,4 +105,27 @@
     <string name="key_pgdn">AvPág</string>
     <string name="key_del">Supr</string>
     <string name="media_pad_hint">Desliza para mover el ratón y toca para hacer clic: sirve para elegir subtítulos o audio</string>
+    <string name="nav_back">Atrás</string>
+    <string name="nav_start">Inicio</string>
+    <string name="nav_windows">Ventanas</string>
+    <string name="sc_prev_tab">Pestaña anterior</string>
+    <string name="sc_next_tab">Pestaña siguiente</string>
+    <string name="sc_new_tab">Pestaña nueva</string>
+    <string name="sc_close_tab">Cerrar pestaña</string>
+    <string name="sc_forward">Adelante</string>
+    <string name="sc_reload">Recargar</string>
+    <string name="sc_fullscreen">Pantalla completa</string>
+    <string name="sc_tab">Tabulador</string>
+    <string name="sound_title">Sonido del PC</string>
+    <string name="sound_level">Volumen general</string>
+    <string name="sound_outputs">Suena en</string>
+    <string name="sound_none">El PC no tiene ninguna salida de sonido conectada.</string>
+    <string name="sound_follow">Llevar el sonido a la TV al pulsar «Ir a la TV»</string>
+    <string name="sound_failed">El PC no pudo pasar el sonido a %1$s.</string>
+    <string name="unmute">Quitar el silencio</string>
+    <string name="percent">%1$d %%</string>
+    <string name="set_phone_volume">Los botones de volumen del teléfono cambian el del PC</string>
+    <string name="set_arrows">Mostrar flechas y OK</string>
+    <string name="set_shortcuts">Atajos en Navegación (hasta %1$d)</string>
+    <string name="set_other">Otros</string>
 </resources>

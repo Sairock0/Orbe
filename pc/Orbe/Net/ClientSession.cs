@@ -121,6 +121,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             ["displays"] = server.DisplaysJson(),
             ["cursor"] = server.Input.CurrentDisplay?.Id,
             ["media"] = server.Media.Read().ToJson(),
+            ["sound"] = server.SoundJson(),
             ["wake"] = (tcp.Client.LocalEndPoint as IPEndPoint)?.Address is { } local ? WakeInfo.For(local) : null
         });
     }
@@ -172,6 +173,22 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 {
                     _input.Press(combo.Key, combo.Modifiers);
                 }
+                break;
+            case "sound":
+                try
+                {
+                    switch (m.Text("a"))
+                    {
+                        case "output": if (m.Text("d") is { Length: < 300 } output) server.Sound.Select(output); break;
+                        case "level": server.Sound.SetLevel(m.Int("v")); break;
+                        case "mute": server.Sound.SetMuted(m.Int("on") != 0); break;
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Error("sonido", e);
+                }
+                server.CheckSound(); // El teléfono marca la salida cuando el PC confirma que cambió.
                 break;
             case "power":
                 if (m.Text("a") is { } action && Power.Actions.Contains(action)) server.Input.Power(action);

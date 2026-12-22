@@ -41,6 +41,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
 | `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio` o `skip`. El PC la traduce al atajo del reproductor de delante (desde 0.4.0). También `volup`, `voldown` y `mute`: el volumen propio del programa (Spotify, YouTube, Netflix, VLC) en el mezclador de Windows, o el general si no tiene; el teléfono solo las manda si vienen en `can` (desde 0.4.2) |
+| `sound` | `a`: `output` con `d`, la salida de sonido a la que pasar; `level` con `v`, el volumen general de 0 a 100; o `mute` con `on`, 1 o 0 (desde 0.5.0) |
 | `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` o `signout` (desde 0.3.0) |
 | `ping` | `n` |
 
@@ -51,6 +52,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `cursor` | `d`: monitor donde está el puntero |
 | `displays` | `list`: cambió la configuración de pantallas |
 | `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` o vacío), `name`, `can`: acciones que entiende, `title` y `artist` si se saben. También va en el `hello` (desde 0.4.0) |
+| `sound` | `outputs`: salidas conectadas, con `id`, `name`, `device` (el aparato) y `kind` (`screen`, `headphones`, `speakers` o `digital`); `now`: la que está en uso; `level` y `muted`. Se manda al cambiar algo y también va en el `hello`, donde es `null` si Windows no responde (desde 0.5.0) |
 
 Si el PC no recibe nada en 12 segundos, cierra la sesión y suelta lo que estuviera pulsado.
 

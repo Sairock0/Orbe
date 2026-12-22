@@ -49,3 +49,28 @@ public sealed class FakeMedia : IMediaWatcher
         return true;
     }
 }
+
+/// <summary>Dos salidas de mentira, sin tocar el sonido del PC.</summary>
+public sealed class FakeSound : IAudioOutputs
+{
+    private readonly Lock _gate = new();
+    private SoundState _state = new([new("tele", "SONY TV", "NVIDIA", "screen"), new("cascos", "Headphones", "CORSAIR", "headphones")], "cascos", 40, false);
+    public bool Broken;
+
+    private T Do<T>(Func<T> what)
+    {
+        if (Broken) throw new System.Runtime.InteropServices.COMException("El servicio de audio no responde");
+        lock (_gate) return what();
+    }
+
+    public SoundState Read() => Do(() => _state);
+    public bool Select(string id) => Do(() =>
+    {
+        if (_state.Outputs.All(o => o.Id != id)) return false;
+        _state = _state with { Current = id };
+        return true;
+    });
+    public void SetLevel(int percent) => Do(() => _state = _state with { Level = percent });
+    public void SetMuted(bool muted) => Do(() => _state = _state with { Muted = muted });
+    public void Unplug(string id) => Do(() => _state = _state with { Outputs = [.. _state.Outputs.Where(o => o.Id != id)], Current = _state.Outputs.First(o => o.Id != id).Id });
+}
