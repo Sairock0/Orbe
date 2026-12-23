@@ -8,8 +8,18 @@ import java.util.concurrent.LinkedBlockingQueue
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 
-/** Un monitor del PC. */
-data class Screen(val id: String, val name: String, val primary: Boolean, val tv: Boolean)
+/** Un monitor del PC, en píxeles. [placed]: se sabe dónde está puesto (PC desde 0.6.0). */
+data class Screen(
+    val id: String, val name: String, val primary: Boolean, val tv: Boolean,
+    val x: Int = 0, val y: Int = 0, val width: Int = 0, val height: Int = 0, val placed: Boolean = false,
+) {
+    companion object {
+        fun from(o: JSONObject) = Screen(
+            o.getString("id"), o.getString("name"), o.optBoolean("primary"), o.optBoolean("tv"),
+            o.optInt("x"), o.optInt("y"), o.optInt("w"), o.optInt("h"), o.has("x") && o.optInt("w") > 0 && o.optInt("h") > 0,
+        )
+    }
+}
 
 /** A qué programa del PC se le cambió el volumen y cómo quedó. [name] null: no suena ninguno. */
 data class ProgramVolume(val name: String?, val level: Int, val muted: Boolean) {

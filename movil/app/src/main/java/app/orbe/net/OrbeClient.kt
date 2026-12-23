@@ -3,6 +3,7 @@ package app.orbe.net
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.SystemClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private val _latency = MutableStateFlow<Int?>(null)
     private val _media = MutableStateFlow<Media?>(null)
     private val _sound = MutableStateFlow<Sound?>(null)
+    private val _progress = MutableStateFlow<Progress?>(null)
     private val _programVolume = MutableSharedFlow<ProgramVolume>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val link: StateFlow<Link> = _link.asStateFlow()
     val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
@@ -64,6 +66,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
     val media: StateFlow<Media?> = _media.asStateFlow()
     /** Null si el PC es anterior a 0.5.0 y no lo dice. */
     val sound: StateFlow<Sound?> = _sound.asStateFlow()
+    /** Null si el PC es anterior a 0.6.0 o el programa no dice por dónde va. */
+    val progress: StateFlow<Progress?> = _progress.asStateFlow()
     /** Lo que contesta el PC a cada cambio de volumen de un programa. */
     val programVolume: SharedFlow<ProgramVolume> = _programVolume.asSharedFlow()
 
@@ -72,18 +76,21 @@ class OrbeClient(context: Context, private val store: PcStore) {
 
     fun connect(pc: Pc) = start(pc, null)
 
+    /** Vuelve con el PC de antes de salir de la app, sin que la pantalla cambie mientras tanto. */
+    fun resume(pc: Pc) = start(pc, null, again = true)
+
     /** Enciende el PC desde la red (Wake-on-LAN) y espera a que arranque. */
     fun wake(pc: Pc) = start(pc, null, waking = true)
 
     fun pair(link: PairingLink) = store.all().find { it.id == link.pcId }.let { known ->
-        start(Pc(link.pcId, link.name, link.hosts, link.port, link.fingerprint, "", known?.tv, known?.mac, known?.broadcast), link.token)
+        start(Pc(link.pcId, link.name, link.hosts, link.port, link.fingerprint, "", known?.mac, known?.broadcast), link.token)
     }
 
     @Synchronized
-    private fun start(pc: Pc, token: String?, waking: Boolean = false) {
+    private fun start(pc: Pc, token: String?, waking: Boolean = false, again: Boolean = false) {
         stopCurrent()
-        _link.value = Link.Connecting(pc.name, again = false, waking = waking)
-        attempt = Attempt(pc, token, waking)
+        _link.value = Link.Connecting(pc.name, again, waking)
+        attempt = Attempt(pc, token, waking, again)
     }
 
     @Synchronized
@@ -98,15 +105,6 @@ class OrbeClient(context: Context, private val store: PcStore) {
         session = null
         _latency.value = null
         runCatching { wifiLock?.release() }
-    }
-
-    fun setTv(screen: String) = remember { copy(tv = screen) }
-
-    private fun remember(change: Pc.() -> Pc) {
-        val online = _link.value as? Link.Online ?: return
-        val pc = online.pc.change()
-        store.save(pc)
-        _link.value = Link.Online(pc)
     }
 
     // --- Órdenes ---
@@ -149,18 +147,13 @@ class OrbeClient(context: Context, private val store: PcStore) {
         if (_media.value?.can?.contains(action) == true) send("media") { put("a", action).apply { if (program) put("app", 1) } } else key(action)
     }
 
+    /** Lleva el video [id] a otro punto. El PC contesta siempre con la posición en la que queda. */
+    fun seek(id: Int, position: Long) = send("seek") { put("n", id).put("v", position) }
+
     /** Pasa el sonido del PC a otra salida. El PC contesta con el estado nuevo. */
     fun output(id: String) = send("sound") { put("a", "output").put("d", id) }
     fun level(percent: Int) = send("sound") { put("a", "level").put("v", percent) }
     fun muted(on: Boolean) = send("sound") { put("a", "mute").put("on", if (on) 1 else 0) }
-
-    /** Al ir a la TV el sonido va con el puntero; al volver, regresa a la salida que había. */
-    fun follow(tv: Screen, toTv: Boolean) {
-        val sound = _sound.value ?: return
-        val target = sound.follow(tv, toTv, (_link.value as? Link.Online)?.pc?.soundBefore) ?: return
-        if (toTv) remember { copy(soundBefore = sound.now) }
-        output(target)
-    }
 
     /** [action]: "lock", "screen", "sleep", "restart", "shutdown" o "signout". */
     fun power(action: String) {
@@ -178,7 +171,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
         }
     }
     /** Una conexión y sus reintentos. Al pararla se cierran sus sockets, que es lo que despierta a los hilos bloqueados. */
-    private inner class Attempt(private var pc: Pc, private var token: String?, private val waking: Boolean) {
+    private inner class Attempt(private var pc: Pc, private var token: String?, private val waking: Boolean, private val again: Boolean) {
         private val open = HashSet<Closeable>()
         private var stopped = false
         private val job: Job = scope.launch { keepConnected() }
@@ -243,7 +236,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
                 // Un PC que arranca tarda en tener Orbe abierto: hasta unos tres minutos.
                 if (failures >= if (wasOnline) 20 else if (waking) 60 else 2) return publish(Link.Failed(pc.name, Failure.Unreachable))
                 if (waking && !wasOnline && failures % 8 == 0) sendWake()
-                publish(Link.Connecting(pc.name, again = wasOnline, waking = waking && !wasOnline))
+                publish(Link.Connecting(pc.name, again = again || wasOnline, waking = waking && !wasOnline))
                 delay((250L * failures).coerceAtMost(3000))
             }
         }
@@ -284,9 +277,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
         private fun welcome(m: JSONObject) {
             val secret = if (m.isNull("secret")) pc.secret else m.getString("secret")
             val wake = m.optJSONObject("wake")
-            val saved = store.all().find { it.id == pc.id }
             pc = pc.copy(
-                secret = secret, name = m.getJSONObject("pc").getString("name"), tv = saved?.tv ?: pc.tv, soundBefore = saved?.soundBefore,
+                secret = secret, name = m.getJSONObject("pc").getString("name"),
                 mac = wake?.optString("mac")?.ifEmpty { null } ?: pc.mac, broadcast = wake?.optString("bcast")?.ifEmpty { null } ?: pc.broadcast,
             )
             token = null
@@ -296,6 +288,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
             _cursor.value = if (m.isNull("cursor")) null else m.getString("cursor")
             _media.value = m.optJSONObject("media")?.let(::readMedia)
             _sound.value = m.optJSONObject("sound")?.let(Sound::from)
+            _progress.value = m.optJSONObject("time")?.let(::readProgress)
         }
 
         private fun onMessage(m: JSONObject) {
@@ -304,6 +297,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
                 "cursor" -> _cursor.value = m.optString("d")
                 "media" -> _media.value = readMedia(m)
                 "sound" -> _sound.value = Sound.from(m)
+                "time" -> _progress.value = readProgress(m)
                 "volume" -> _programVolume.tryEmit(ProgramVolume.from(m))
             }
         }
@@ -315,10 +309,9 @@ class OrbeClient(context: Context, private val store: PcStore) {
         return Media(o.optString("app"), o.optString("name"), (0 until can.length()).map(can::getString).toSet(), text("title"), text("artist"))
     }
 
-    private fun readScreens(list: JSONArray) = (0 until list.length()).map {
-        val o = list.getJSONObject(it)
-        Screen(o.getString("id"), o.getString("name"), o.optBoolean("primary"), o.optBoolean("tv"))
-    }
+    private fun readScreens(list: JSONArray) = (0 until list.length()).map { Screen.from(list.getJSONObject(it)) }
+
+    private fun readProgress(o: JSONObject) = Progress.from(o, SystemClock.elapsedRealtime())
 
     private fun deviceName(): String {
         val maker = Build.MANUFACTURER.replaceFirstChar(Char::uppercase)

@@ -40,7 +40,9 @@ public sealed class FakeMedia : IMediaWatcher
     public Player Player = Players.Other;
     public string? Title;
     public Player Foreground() => Player;
-    public MediaState Read() => new(Player, Title, null);
+    public MediaTime? Time;
+    public MediaState Read() => new(Player, Title, null, Time);
+    public void Seek(int id, TimeSpan position) { if (Time is { } t && t.Id == id) Time = t with { Position = position }; }
     public readonly List<string> Volumes = [];
     public string? Behind;
     public ProgramVolume? Volume(string action, bool background)

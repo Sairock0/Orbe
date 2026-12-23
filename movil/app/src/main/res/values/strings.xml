@@ -29,10 +29,12 @@
     <string name="pad_hint_tap">Tap to click</string>
     <string name="pad_hint_two">Two fingers to scroll or right-click</string>
     <string name="pad_description">Touchpad</string>
-    <string name="go_to_tv">Go to TV</string>
-    <string name="go_back_from_tv">To monitor</string>
-    <string name="pick_tv">Pick your TV</string>
-    <string name="pick_tv_body">The button at the top will jump to this screen.</string>
+    <string name="screens">Screens</string>
+    <string name="screens_title">Move the pointer to</string>
+    <string name="screens_here">The pointer is here</string>
+    <string name="screens_primary">Main</string>
+    <string name="screens_unnamed">Screen %1$d</string>
+    <string name="screens_size">%1$d × %2$d</string>
     <string name="previous">Previous</string>
     <string name="play_pause">Play or pause</string>
     <string name="next">Next</string>
@@ -67,7 +69,6 @@
     <string name="set_buttons">Show click buttons</string>
     <string name="set_vibrate">Vibrate on tap</string>
     <string name="set_awake">Keep the screen on</string>
-    <string name="set_tv">TV screen</string>
     <string name="set_language">Language</string>
     <string name="set_gestures">Gestures</string>
     <string name="change_pc">Change PC</string>
@@ -96,6 +97,8 @@
     <string name="media_fullscreen">Full screen</string>
     <string name="media_subtitles">Subtitles</string>
     <string name="media_audio">Audio</string>
+    <string name="media_progress">Video progress</string>
+    <string name="media_progress_of">%1$s of %2$s</string>
     <string name="media_skip">Skip intro</string>
     <string name="kb_keys">Keys</string>
     <string name="kb_navigation">Navigation</string>
@@ -123,7 +126,6 @@
     <string name="sound_level">Master volume</string>
     <string name="sound_outputs">Playing on</string>
     <string name="sound_none">The PC has no sound output connected.</string>
-    <string name="sound_follow">Move the sound to the TV when you tap “Go to TV”</string>
     <string name="sound_failed">The PC could not move the sound to %1$s.</string>
     <string name="unmute">Unmute</string>
     <string name="percent">%1$d%%</string>

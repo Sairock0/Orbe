@@ -40,6 +40,7 @@ The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `h
 | `key` | `k`: key name; `m`: modifiers; `a`: `down` or `up` to hold |
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
+| `seek` | `n`: the video, exactly as received in `time`; `v`: position in milliseconds. If it is no longer that video or it does not support seeking, nothing happens. The PC always answers with `time` (since 0.6.0) |
 | `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio` or `skip`. The PC translates it into the shortcut of the player in front (since 0.4.0). Also `volup`, `voldown` and `mute`: the program's own volume (Spotify, YouTube, Netflix, VLC) in the Windows volume mixer, or the master volume if it has none; the phone only sends them if they are listed in `can` (since 0.4.2; Stremio, since 0.5.1). With `app`: 1 the master volume is never touched: if there is no player in front, the player or browser playing in the background is used, and the PC replies with `volume` (since 0.5.1) |
 | `sound` | `a`: `output` with `d`, the sound output to switch to; `level` with `v`, the master volume from 0 to 100; or `mute` with `on`, 1 or 0 (since 0.5.0) |
 | `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` or `signout` (since 0.3.0) |
@@ -50,7 +51,8 @@ The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `h
 | `pong` | `n`; `u`: last sequence received over UDP |
 | `udpok` | The first UDP packet arrived |
 | `cursor` | `d`: monitor the pointer is on |
-| `displays` | `list`: the display configuration changed |
+| `displays` | `list`: the display configuration changed. For each one: `id`, `name`, `w`, `h`, `primary`, `tv` and, since 0.6.0, `x` and `y`, its place on the Windows desktop |
+| `time` | How far the video is: `n`, a number that changes with each video; `pos` and `dur`, in milliseconds (`dur`: 0 if unknown); `playing`; `rate`, the speed; and `seek`, whether it supports seeking. It is sent only when something changes that the phone cannot work out by counting time, and it is also in the `hello` (since 0.6.0) |
 | `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` or empty), `name`, `can`: actions it understands, `title` and `artist` when known. Also sent in `hello` (since 0.4.0) |
 | `volume` | Reply to `media` with `app`: 1. `name`: program whose volume changed, or `null` if none is playing; `level`, from 0 to 100, and `muted` (since 0.5.1) |
 | `sound` | `outputs`: connected outputs, with `id`, `name`, `device` (the hardware) and `kind` (`screen`, `headphones`, `speakers` or `digital`); `now`: the one in use; `level` and `muted`. Sent when something changes and also in `hello`, where it is `null` if Windows does not answer (since 0.5.0) |

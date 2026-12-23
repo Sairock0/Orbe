@@ -10,8 +10,6 @@ data class Settings(
     val arrows: Boolean = true, val shortcuts: Set<String> = setOf("nexttab", "closetab", "reload", "desktop", "tab"),
     /** Los botones de volumen del teléfono cambian el del PC. */
     val phoneVolume: Boolean = true,
-    /** Al ir a la TV, el sonido va con el puntero. */
-    val soundFollows: Boolean = false,
     /** "es", "en" o vacío para seguir al teléfono. */
     val language: String = "",
 )
@@ -24,7 +22,7 @@ class SettingsStore(context: Context) {
             prefs.getFloat("pointerSpeed", it.speed), prefs.getFloat("scroll", it.scroll), prefs.getBoolean("natural", it.natural),
             prefs.getBoolean("clickButtons", it.clickButtons), prefs.getBoolean("vibrate", it.vibrate), prefs.getBoolean("awake", it.awake),
             prefs.getBoolean("arrows", it.arrows), prefs.getStringSet("shortcuts", null)?.toSet() ?: it.shortcuts,
-            prefs.getBoolean("phoneVolume", it.phoneVolume), prefs.getBoolean("soundFollows", it.soundFollows),
+            prefs.getBoolean("phoneVolume", it.phoneVolume),
             prefs.getString("language", null) ?: it.language,
         )
     }
@@ -33,6 +31,5 @@ class SettingsStore(context: Context) {
         putFloat("pointerSpeed", s.speed).putFloat("scroll", s.scroll).putBoolean("natural", s.natural)
             .putBoolean("clickButtons", s.clickButtons).putBoolean("vibrate", s.vibrate).putBoolean("awake", s.awake).putString("language", s.language)
             .putBoolean("arrows", s.arrows).putStringSet("shortcuts", s.shortcuts).putBoolean("phoneVolume", s.phoneVolume)
-            .putBoolean("soundFollows", s.soundFollows)
     }
 }

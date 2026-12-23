@@ -5,7 +5,8 @@ public readonly record struct Combo(ushort Key, params ushort[] Modifiers);
 
 /// <summary>Un reproductor y las teclas que entiende. Los botones del teléfono son "acciones"; cada programa las traduce a sus atajos.</summary>
 /// <param name="OwnVolume">El volumen se cambia en el mezclador de Windows, solo para este programa.</param>
-public sealed record Player(string Id, string Name, IReadOnlyDictionary<string, Combo> Keys, bool OwnVolume = false)
+/// <param name="CanSeek">Admite que Windows le cambie el minuto del video.</param>
+public sealed record Player(string Id, string Name, IReadOnlyDictionary<string, Combo> Keys, bool OwnVolume = false, bool CanSeek = true)
 {
     /// <summary>Acciones en el orden en que las muestra el teléfono.</summary>
     public static readonly string[] Actions = ["play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "skip"];
@@ -41,11 +42,12 @@ public static class Players
         ["fullscreen"] = K('F'), ["subtitles"] = K('C')
     }, OwnVolume: true);
 
-    // Netflix: las flechas saltan 10 s; S salta la intro.
+    // Netflix: las flechas saltan 10 s; S salta la intro. Si el navegador le mueve el video por su cuenta, su reproductor
+    // se para con un error (bugzilla 1880237): la barra solo informa.
     public static readonly Player Netflix = new("netflix", "Netflix", new Dictionary<string, Combo>
     {
         ["play"] = new(Space), ["back"] = new(Left), ["forward"] = new(Right), ["fullscreen"] = K('F'), ["skip"] = K('S')
-    }, OwnVolume: true);
+    }, OwnVolume: true, CanSeek: false);
 
     // VLC: Alt+flecha es el "salto corto" (10 s); V cambia los subtítulos y B el audio.
     public static readonly Player Vlc = new("vlc", "VLC", new Dictionary<string, Combo>

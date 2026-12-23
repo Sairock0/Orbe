@@ -17,9 +17,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,14 +32,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.orbe.BuildConfig
 import app.orbe.MainViewModel
 import app.orbe.R
-import app.orbe.net.Pc
 
 @Composable
-fun SettingsTab(model: MainViewModel, pc: Pc) {
+fun SettingsTab(model: MainViewModel) {
     val s by model.settings.collectAsStateWithLifecycle()
-    val screens by model.client.screens.collectAsStateWithLifecycle()
     val latency by model.client.latency.collectAsStateWithLifecycle()
-    var picking by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp)) {
         latency?.let { Text(stringResource(R.string.latency, it), color = Tone.Good, fontSize = 14.sp) }
@@ -68,10 +62,6 @@ fun SettingsTab(model: MainViewModel, pc: Pc) {
             }
         }
         Title(R.string.set_other)
-        if (screens.size > 1) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Text(stringResource(R.string.set_tv), Modifier.weight(1f), color = Tone.Ink, fontSize = 16.sp)
-            Key({ picking = true }, label = (screens.find { it.id == pc.tv } ?: screens.find { it.tv })?.name ?: stringResource(R.string.pick_tv))
-        }
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             val activity = LocalActivity.current
             val current = LocalConfiguration.current.locales[0].language
@@ -94,10 +84,6 @@ fun SettingsTab(model: MainViewModel, pc: Pc) {
             Key({ model.client.disconnect() }, label = stringResource(R.string.change_pc))
             Text("Orbe ${BuildConfig.VERSION_NAME}", color = Tone.Soft, fontSize = 13.sp)
         }
-    }
-    if (picking) TvPicker(screens, { picking = false }) {
-        picking = false
-        model.client.setTv(it.id)
     }
 }
 

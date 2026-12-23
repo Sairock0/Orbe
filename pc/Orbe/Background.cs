@@ -94,7 +94,7 @@ internal sealed class Background
         {
             _server = new OrbeServer(_config, Identity.LoadOrCreate(_options.DataDirectory), CreateInput(), _displays, _options.Port,
                 _options.Simulate ? IPAddress.Loopback : null, // En pruebas solo escucha dentro del PC: así Windows no pregunta por el firewall.
-                new MediaWatcher(_options.Simulate ? SimulatedVolume : null), CreateSound());
+                new MediaWatcher(_options.Simulate ? SimulatedMedia : null), CreateSound());
         }
         catch (SocketException e)
         {
@@ -109,9 +109,9 @@ internal sealed class Background
         return true;
     }
 
-    // En pruebas el volumen de los programas se anota en vez de cambiarlo.
-    private void SimulatedVolume(string action, string program) =>
-        File.AppendAllText(Path.Combine(_options.DataDirectory, "entrada.log"), $"{DateTime.Now:HH:mm:ss.fff} appvolume {action} {program}\n");
+    // En pruebas, el volumen de los programas y los saltos en el video se anotan en vez de hacerse.
+    private void SimulatedMedia(string action, string program) =>
+        File.AppendAllText(Path.Combine(_options.DataDirectory, "entrada.log"), $"{DateTime.Now:HH:mm:ss.fff} media {action} {program}\n");
 
     private IAudioOutputs CreateSound()
     {
