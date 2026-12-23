@@ -17,7 +17,7 @@ public sealed class ServerTests : IDisposable
 
     public ServerTests()
     {
-        _server = new OrbeServer(new AppConfig(_dir), Identity.LoadOrCreate(_dir), _sink, _displays, 0, IPAddress.Loopback, _media, _sound);
+        _server = Servers.Listen(() => new OrbeServer(new AppConfig(_dir), Identity.LoadOrCreate(_dir), _sink, _displays, 0, IPAddress.Loopback, _media, _sound));
         _server.Start();
     }
 

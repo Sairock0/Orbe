@@ -2,7 +2,6 @@ package app.orbe
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -17,18 +16,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.orbe.net.Link
 import app.orbe.ui.OrbeApp
 import app.orbe.ui.OrbeTheme
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels()
 
-    override fun attachBaseContext(base: Context) {
-        val language = SettingsStore(base).load().language
-        super.attachBaseContext(
-            if (language.isEmpty()) base
-            else base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }),
-        )
-    }
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.inChosenLanguage())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

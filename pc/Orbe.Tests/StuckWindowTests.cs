@@ -22,7 +22,7 @@ public sealed class StuckWindowTests
         SynchronizationContext.SetSynchronizationContext(new StuckContext()); // El servidor se arranca desde la ventana.
         try
         {
-            server = new OrbeServer(new AppConfig(dir), Identity.LoadOrCreate(dir), new RecordingInput(), new FakeDisplays(), 0, IPAddress.Loopback);
+            server = Servers.Listen(() => new OrbeServer(new AppConfig(dir), Identity.LoadOrCreate(dir), new RecordingInput(), new FakeDisplays(), 0, IPAddress.Loopback));
             server.Start();
         }
         finally

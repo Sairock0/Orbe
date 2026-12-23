@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Orbe.Files;
 using Orbe.Input;
 using Orbe.Media;
 using Orbe.Platform;
@@ -39,6 +40,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
         tcp.NoDelay = true;
         await using var tls = new SslStream(tcp.GetStream(), leaveInnerStreamOpen: false);
         JsonObject hello;
+        bool files;
         using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
             handshake.CancelAfter(HandshakeTimeout);
@@ -57,6 +59,15 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 return;
             }
             hello = reply;
+            files = first.Text("t") == "files";
+        }
+
+        if (files)
+        {
+            server.RegisterFiles(this);
+            await tls.WriteAsync(Frames.Encode(hello), stop);
+            await new FileSession(tls, server.OpenFile).RunAsync(stop);
+            return;
         }
 
         _cipher = new AesGcm(_key, PointerPacket.TagSize);
@@ -105,6 +116,10 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             case "auth":
                 if (server.Config.Authenticate(id, m.Text("secret") ?? "") is null) return Deny("unknown");
                 break;
+            case "files":
+                if (server.Config.Authenticate(id, m.Text("secret") ?? "") is null) return Deny("unknown");
+                (DeviceId, Outcome) = (id, "archivos");
+                return (true, new JsonObject { ["t"] = "files", ["v"] = ProtocolVersion });
             default:
                 return Deny("unknown");
         }
@@ -124,6 +139,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             ["media"] = media.ToJson(),
             ["time"] = MediaTime.ToJson(media.Time),
             ["sound"] = server.SoundJson(),
+            ["files"] = 1,
             ["wake"] = (tcp.Client.LocalEndPoint as IPEndPoint)?.Address is { } local ? WakeInfo.For(local) : null
         });
     }

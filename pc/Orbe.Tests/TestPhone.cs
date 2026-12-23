@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Web;
+using Orbe.Files;
 using Orbe.Input;
 using Orbe.Net;
 using Orbe.Security;
@@ -67,6 +68,33 @@ internal sealed class TestPhone(Uri pairing) : IDisposable
 
     public Task<JsonObject?> PairAsync(string? token = null) => HelloAsync(new() { ["t"] = "pair", ["token"] = token ?? Token, ["name"] = "Prueba" });
     public Task<JsonObject?> AuthAsync(string secret) => HelloAsync(new() { ["t"] = "auth", ["secret"] = secret });
+
+    public Task<JsonObject?> FilesAsync(string secret) => HelloAsync(new() { ["t"] = "files", ["secret"] = secret });
+
+    public async Task SendDataAsync(byte[] data)
+    {
+        var frame = new byte[Frames.HeaderSize + data.Length];
+        data.CopyTo(frame, Frames.HeaderSize);
+        Frames.WriteHeader(frame, Frames.DataType);
+        await _tls!.WriteAsync(frame);
+    }
+
+    /// <summary>Junta los trozos de un archivo hasta tener <paramref name="length"/> bytes.</summary>
+    public async Task<byte[]> ReadDataAsync(long length)
+    {
+        var all = new MemoryStream();
+        var buffer = new byte[FileSession.ChunkSize + Frames.HeaderSize];
+        using var timeout = new CancellationTokenSource(20000);
+        while (all.Length < length) all.Write(buffer, 0, await Frames.ReadDataAsync(_tls!, buffer, timeout.Token));
+        return all.ToArray();
+    }
+
+    /// <summary>Como el anterior, sin guardar nada: para archivos grandes.</summary>
+    public async Task ReadDataSizeAsync(long length)
+    {
+        var buffer = new byte[FileSession.ChunkSize + Frames.HeaderSize];
+        while (length > 0) length -= await Frames.ReadDataAsync(_tls!, buffer, CancellationToken.None);
+    }
 
     public byte[] Packet(ulong seq, double x, double y) =>
         PointerPacket.Seal(_key!, _sid, seq, (int)(x * RemoteInput.Units), (int)(y * RemoteInput.Units), 0, 0);

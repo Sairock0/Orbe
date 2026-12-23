@@ -56,6 +56,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private val _media = MutableStateFlow<Media?>(null)
     private val _sound = MutableStateFlow<Sound?>(null)
     private val _progress = MutableStateFlow<Progress?>(null)
+    private val _files = MutableStateFlow(false)
     private val _programVolume = MutableSharedFlow<ProgramVolume>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val link: StateFlow<Link> = _link.asStateFlow()
     val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
@@ -68,6 +69,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
     val sound: StateFlow<Sound?> = _sound.asStateFlow()
     /** Null si el PC es anterior a 0.6.0 o el programa no dice por dónde va. */
     val progress: StateFlow<Progress?> = _progress.asStateFlow()
+    /** El PC sabe enseñar sus archivos (desde 0.7.0). */
+    val files: StateFlow<Boolean> = _files.asStateFlow()
     /** Lo que contesta el PC a cada cambio de volumen de un programa. */
     val programVolume: SharedFlow<ProgramVolume> = _programVolume.asSharedFlow()
 
@@ -289,6 +292,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
             _media.value = m.optJSONObject("media")?.let(::readMedia)
             _sound.value = m.optJSONObject("sound")?.let(Sound::from)
             _progress.value = m.optJSONObject("time")?.let(::readProgress)
+            _files.value = m.optInt("files") >= 1
         }
 
         private fun onMessage(m: JSONObject) {

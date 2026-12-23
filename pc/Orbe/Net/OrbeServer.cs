@@ -6,6 +6,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
+using Orbe.Files;
 using Orbe.Input;
 using Orbe.Media;
 using Orbe.Platform;
@@ -19,7 +20,7 @@ public sealed class OrbeServer : IDisposable
     public const int DefaultPort = 48620;
     private const int MaxConnections = 32;
 
-    private readonly ConcurrentDictionary<ulong, ClientSession> _sessions = new();
+    private readonly ConcurrentDictionary<ulong, ClientSession> _sessions = new(), _fileSessions = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly X509Certificate2 _certificate;
     private readonly TcpListener _tcp;
@@ -35,11 +36,12 @@ public sealed class OrbeServer : IDisposable
     private int _connections;
 
     public OrbeServer(AppConfig config, X509Certificate2 certificate, IInputSink input, IDisplayMap displays, int port = DefaultPort, IPAddress? bind = null,
-        IMediaWatcher? media = null, IAudioOutputs? sound = null)
+        IMediaWatcher? media = null, IAudioOutputs? sound = null, Func<string, Task<bool>>? open = null)
     {
         (Config, _certificate, Input, Displays) = (config, certificate, input, displays);
         Media = media ?? new MediaWatcher();
         Sound = sound ?? new AudioOutputs();
+        OpenFile = open ?? FileOpener.OpenAsync;
         _ = AppConfig.TryDecode(config.PcId, out _pcId);
         _tcp = new TcpListener(bind ?? IPAddress.Any, port);
         _tcp.Start();
@@ -57,6 +59,7 @@ public sealed class OrbeServer : IDisposable
     internal IDisplayMap Displays { get; }
     internal IMediaWatcher Media { get; }
     internal IAudioOutputs Sound { get; }
+    internal Func<string, Task<bool>> OpenFile { get; }
 
     /// <summary>Cambió la lista de teléfonos emparejados o conectados.</summary>
     public event Action? Changed;
@@ -85,7 +88,7 @@ public sealed class OrbeServer : IDisposable
     public void Forget(string deviceId)
     {
         Config.Remove(deviceId);
-        foreach (var s in _sessions.Values.Where(s => s.DeviceId == deviceId)) s.Dispose();
+        foreach (var s in _sessions.Values.Concat(_fileSessions.Values).Where(s => s.DeviceId == deviceId)) s.Dispose();
         Changed?.Invoke();
     }
 
@@ -139,6 +142,7 @@ public sealed class OrbeServer : IDisposable
             if (session is null) client.Dispose();
             else session.Dispose();
             Interlocked.Decrement(ref _connections);
+            if (session is not null) _fileSessions.TryRemove(session.Id, out _);
             if (session is not null && _sessions.TryRemove(session.Id, out _)) Changed?.Invoke();
         }
     }
@@ -150,6 +154,9 @@ public sealed class OrbeServer : IDisposable
         Volatile.Write(ref _timeAgain, 1); // El saludo pudo llevar una posición vieja: se vuelve a mandar.
         Changed?.Invoke();
     }
+
+    /// <summary>Una conexión de archivos no cuenta como "conectado", pero se corta igual al quitar el teléfono.</summary>
+    internal void RegisterFiles(ClientSession session) => _fileSessions[session.Id] = session;
 
     private void ReceiveUdp()
     {
@@ -303,6 +310,6 @@ public sealed class OrbeServer : IDisposable
         _soundTimer?.Dispose();
         _tcp.Dispose();
         _udp.Dispose();
-        foreach (var s in _sessions.Values) s.Dispose();
+        foreach (var s in _sessions.Values.Concat(_fileSessions.Values)) s.Dispose();
     }
 }

@@ -43,6 +43,18 @@ Desde entonces, basta con tocar el icono de Orbe: se conecta solo. El teléfono 
 - **Navegación:** el panel del ratón y un mando con flechas y OK. En **Ajustes** eliges los atajos de su fila o la quitas.
 - **Multimedia:** botones que se adaptan a Stremio, YouTube, Netflix, Spotify y VLC. Los de volumen cambian solo el de ese programa, y la barra muestra por dónde va el video y permite saltar a otro punto (en Netflix solo informa; VLC 3 no la tiene).
 - **Teclado:** escribir, teclas especiales y atajos.
+- **Archivos:** las carpetas del PC en el teléfono, para abrir algo en el PC o copiarlo en cualquiera de los dos sentidos.
+
+## Archivos
+
+La pestaña **Archivos** enseña tus carpetas y discos. Entra en una carpeta y toca un archivo para:
+
+- **Abrirlo en el PC**, con su programa de siempre: por ejemplo, una película en la tele.
+- **Copiarlo al teléfono**: queda en **Descargas › Orbe**. Para copiar varios, mantén pulsado uno y toca los demás.
+
+**Enviar** copia archivos del teléfono a la carpeta que estés viendo (o a Descargas, si no has entrado en ninguna). Si ya hay uno con ese nombre, se guardan los dos.
+
+Las copias siguen con la pantalla apagada y, si la Wi-Fi se corta al copiar al teléfono, continúan donde iban. Mientras mueves el puntero van más despacio, para que siga fluido. Desde el teléfono no se puede borrar, mover ni cambiar de nombre nada. Hace falta Orbe 0.7.0 o posterior en los dos.
 
 ## Cambiar por dónde suena el PC
 
@@ -73,6 +85,7 @@ Con el PC apagado o suspendido, en la lista de PC aparece ⏻ para encenderlo. P
 - El QR contiene un código de un solo uso y la huella del PC. El teléfono solo acepta ese PC y el PC solo acepta teléfonos emparejados.
 - Todo va cifrado: TLS para las órdenes y AES-256-GCM para el movimiento.
 - El permiso del firewall vale solo para este programa, su puerto y tu red local.
+- Un teléfono emparejado puede ver y copiar los archivos a los que llega tu usuario de Windows. Empareja solo teléfonos de confianza.
 - Puedes quitar un teléfono cuando quieras desde la ventana del PC.
 
 Los detalles están en [docs/PROTOCOLO.md](docs/PROTOCOLO.md).
@@ -145,6 +158,18 @@ From then on, just tap the Orbe icon: it connects by itself. The phone and the P
 - **Navigation:** the mouse pad and a remote with arrows and OK. In **Settings** you can choose the shortcuts in its row, or remove it.
 - **Media:** buttons that adapt to Stremio, YouTube, Netflix, Spotify and VLC. The volume ones change only that program, and the bar shows how far the video is and lets you jump to another point (on Netflix it is only informative; VLC 3 does not have it).
 - **Keyboard:** typing, special keys and shortcuts.
+- **Files:** the PC's folders on your phone, to open something on the PC or copy it in either direction.
+
+## Files
+
+The **Files** tab shows your folders and drives. Go into a folder and tap a file to:
+
+- **Open it on the PC**, with its usual program: for example, a movie on the TV.
+- **Copy it to the phone**: it is saved in **Downloads › Orbe**. To copy several, press and hold one and tap the others.
+
+**Send** copies files from the phone to the folder you are viewing (or to Downloads, if you haven't entered one). If a file with that name already exists, both are kept.
+
+Copies continue with the screen off and, if the Wi-Fi drops while copying to the phone, they pick up where they left off. They slow down while you move the pointer, so it stays smooth. Nothing can be deleted, moved or renamed from the phone. Both sides need Orbe 0.7.0 or later.
 
 ## Choose where the PC sound plays
 
@@ -175,6 +200,7 @@ When the PC is off or asleep, a ⏻ appears next to it in the PC list to turn it
 - The QR holds a one-time code and the PC's fingerprint. The phone only accepts that PC, and the PC only accepts paired phones.
 - Everything is encrypted: TLS for commands and AES-256-GCM for movement.
 - The firewall permission applies only to this program, its port and your local network.
+- A paired phone can see and copy the files your Windows user has access to. Only pair phones you trust.
 - You can remove a phone at any time from the PC window.
 
 The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).

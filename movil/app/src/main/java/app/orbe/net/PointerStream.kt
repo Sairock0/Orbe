@@ -117,6 +117,7 @@ class PointerStream(
                 if (!udpWorks) tcp = totals(JSONObject().put("t", "ptr"), s)
                 packet.seal(s, x, y, wheelX, wheelY)
             }
+            movedAt = System.nanoTime()
             try {
                 socket.send(DatagramPacket(bytes, bytes.size, address, port))
             } catch (_: IOException) {
@@ -129,8 +130,12 @@ class PointerStream(
         }
     }
 
-    private companion object {
-        const val UNITS = 64f
-        const val REPEAT_NANOS = 25_000_000L
+    companion object {
+        private const val UNITS = 64f
+        private const val REPEAT_NANOS = 25_000_000L
+
+        /** Última vez que se movió el puntero. Mientras se usa, las copias de archivos aflojan. */
+        @Volatile var movedAt = 0L
+            private set
     }
 }
