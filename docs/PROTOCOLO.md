@@ -21,7 +21,7 @@ El teléfono abre TLS 1.2 o 1.3 y **solo acepta un certificado con la huella `f`
 
 ## Órdenes (TCP con TLS)
 
-Cada mensaje: longitud `u32` (tipo + contenido), tipo `u8`, contenido. El tipo 1 es JSON en UTF-8; los tipos desconocidos se ignoran.
+Cada mensaje: longitud `u32` (tipo + contenido), tipo `u8`, contenido. El tipo 1 es JSON en UTF-8; el 2, un trozo de archivo (ver [Archivos](#archivos-tcp-con-tls-desde-070)); los tipos desconocidos se ignoran.
 
 El primer mensaje del teléfono es uno de estos. Antes de aceptarlo, el PC no obedece ninguna orden:
 
@@ -30,7 +30,7 @@ El primer mensaje del teléfono es uno de estos. Antes de aceptarlo, el PC no ob
 {"t":"auth","v":1,"id":"<teléfono>","secret":"<clave guardada>"}
 ```
 
-El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hello` trae `secret` (solo al emparejar), `pc`, `displays`, `cursor`, `udp` con el identificador de sesión y la clave AES, y `wake` (desde 0.3.0): `mac` de la tarjeta de red por la que habla el teléfono y `bcast`, su dirección de difusión, para encender el PC con Wake-on-LAN. El PC guarda únicamente el SHA-256 de `secret`.
+El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hello` trae `secret` (solo al emparejar), `pc`, `displays`, `cursor`, `udp` con el identificador de sesión y la clave AES, `files`: 1 si el PC atiende conexiones de archivos (desde 0.7.0) y `wake` (desde 0.3.0): `mac` de la tarjeta de red por la que habla el teléfono y `bcast`, su dirección de difusión, para encender el PC con Wake-on-LAN. El PC guarda únicamente el SHA-256 de `secret`.
 
 | Del teléfono | Campos |
 |---|---|
@@ -58,6 +58,28 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `sound` | `outputs`: salidas conectadas, con `id`, `name`, `device` (el aparato) y `kind` (`screen`, `headphones`, `speakers` o `digital`); `now`: la que está en uso; `level` y `muted`. Se manda al cambiar algo y también va en el `hello`, donde es `null` si Windows no responde (desde 0.5.0) |
 
 Si el PC no recibe nada en 12 segundos, cierra la sesión y suelta lo que estuviera pulsado.
+
+## Archivos (TCP con TLS, desde 0.7.0)
+
+Van por **otra conexión** al mismo puerto, para que una copia grande o un disco lento nunca hagan esperar a un clic. El teléfono la abre cuando hace falta y empieza con:
+
+```json
+{"t":"files","v":1,"id":"<teléfono>","secret":"<clave guardada>"}
+```
+
+El PC responde `{"t":"files","v":1}` o `denied`. Después atiende las peticiones de una en una, y cierra la conexión si pasa un minuto sin ninguna. Un fallo se contesta con `{"t":"error","why":…}`: `access`, `missing`, `busy`, `full`, `toobig`, `changed`, `open`, `disk` o `bad`.
+
+| Petición | Respuesta |
+|---|---|
+| `roots` | `roots`: `places`, las carpetas conocidas (`k`: `desktop`, `downloads`, `documents`, `pictures`, `videos` o `music`; `path`), y `drives`, los discos (`path`, `n`: etiqueta, `s`: tamaño, `f`: libre; 0 si no contestó a tiempo) |
+| `list`: `path` | Uno o varios `list` con `items`: `n` (nombre), `d`: 1 si es carpeta, `s` (tamaño) y `m` (fecha, en milisegundos). `more`: 1 si viene otro detrás; `cut`: 1 si había más de 20 000 y faltan. Sin orden, y sin lo oculto ni lo del sistema |
+| `open`: `path` | `done`. El archivo se abre en el PC con su programa de siempre |
+| `get`: `path`, `from` | `file` con `s` (tamaño) y `m` (fecha), y a continuación el contenido desde el byte `from` |
+| `put`: `path` (carpeta; vacía: Descargas), `name`, `s`, `m` | `go`; el teléfono manda el contenido, y el PC responde `done` con `name`, el nombre con el que quedó. `s` solo sirve para reservar el sitio (negativo: no se sabe) |
+
+El contenido viaja en mensajes de **tipo 2**, con un trozo de hasta 64 KB cada uno. Al enviar al PC, un trozo vacío significa "ya está todo". Para cancelar, se cierra la conexión.
+
+Las rutas tienen que ser completas y de un disco o una carpeta de red. Lo que llega se escribe con un nombre provisional y recibe el suyo cuando está entero; nunca sustituye a otro archivo: `foto (1).jpg`. No hay ninguna orden para borrar, mover ni cambiar nombres.
 
 ## Movimiento (UDP)
 

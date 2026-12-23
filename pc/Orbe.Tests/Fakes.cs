@@ -1,7 +1,27 @@
+using System.Net.Sockets;
 using Orbe.Input;
 using Orbe.Media;
+using Orbe.Net;
 
 namespace Orbe.Tests;
+
+internal static class Servers
+{
+    /// <summary>Windows elige un puerto TCP libre, pero el UDP del mismo número puede estar ocupado: se prueba con otro.</summary>
+    public static OrbeServer Listen(Func<OrbeServer> create)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return create();
+            }
+            catch (SocketException e) when (attempt < 10 && e.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+            {
+            }
+        }
+    }
+}
 
 /// <summary>Anota las órdenes en vez de mover el ratón de verdad.</summary>
 public sealed class RecordingInput : IInputSink

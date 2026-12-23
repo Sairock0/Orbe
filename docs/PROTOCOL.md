@@ -21,7 +21,7 @@ The phone opens TLS 1.2 or 1.3 and **only accepts a certificate with fingerprint
 
 ## Commands (TCP over TLS)
 
-Each message: length `u32` (type + content), type `u8`, content. Type 1 is UTF-8 JSON; unknown types are ignored.
+Each message: length `u32` (type + content), type `u8`, content. Type 1 is UTF-8 JSON; type 2, a piece of a file (see [Files](#files-tcp-over-tls-since-070)); unknown types are ignored.
 
 The phone's first message is one of these. Until it is accepted, the PC obeys no command:
 
@@ -30,7 +30,7 @@ The phone's first message is one of these. Until it is accepted, the PC obeys no
 {"t":"auth","v":1,"id":"<phone>","secret":"<stored key>"}
 ```
 
-The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `hello` carries `secret` (only when pairing), `pc`, `displays`, `cursor`, `udp` with the session identifier and the AES key, and `wake` (since 0.3.0): `mac` of the network card the phone talks to and `bcast`, its broadcast address, to turn the PC on with Wake-on-LAN. The PC stores only the SHA-256 of `secret`.
+The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `hello` carries `secret` (only when pairing), `pc`, `displays`, `cursor`, `udp` with the session identifier and the AES key, `files`: 1 if the PC serves file connections (since 0.7.0), and `wake` (since 0.3.0): `mac` of the network card the phone talks to and `bcast`, its broadcast address, to turn the PC on with Wake-on-LAN. The PC stores only the SHA-256 of `secret`.
 
 | From the phone | Fields |
 |---|---|
@@ -58,6 +58,28 @@ The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `h
 | `sound` | `outputs`: connected outputs, with `id`, `name`, `device` (the hardware) and `kind` (`screen`, `headphones`, `speakers` or `digital`); `now`: the one in use; `level` and `muted`. Sent when something changes and also in `hello`, where it is `null` if Windows does not answer (since 0.5.0) |
 
 If the PC receives nothing for 12 seconds, it closes the session and releases anything that was held down.
+
+## Files (TCP over TLS, since 0.7.0)
+
+They use **another connection** to the same port, so a large copy or a slow drive never keeps a click waiting. The phone opens it when needed and starts with:
+
+```json
+{"t":"files","v":1,"id":"<phone>","secret":"<stored key>"}
+```
+
+The PC replies `{"t":"files","v":1}` or `denied`. It then serves requests one at a time, and closes the connection after a minute without any. A failure is answered with `{"t":"error","why":…}`: `access`, `missing`, `busy`, `full`, `toobig`, `changed`, `open`, `disk` or `bad`.
+
+| Request | Reply |
+|---|---|
+| `roots` | `roots`: `places`, the known folders (`k`: `desktop`, `downloads`, `documents`, `pictures`, `videos` or `music`; `path`), and `drives` (`path`, `n`: label, `s`: size, `f`: free; 0 if it did not answer in time) |
+| `list`: `path` | One or more `list` with `items`: `n` (name), `d`: 1 for a folder, `s` (size) and `m` (date, in milliseconds). `more`: 1 if another one follows; `cut`: 1 if there were more than 20,000 and some are missing. Unsorted, and without hidden or system items |
+| `open`: `path` | `done`. The file opens on the PC with its usual program |
+| `get`: `path`, `from` | `file` with `s` (size) and `m` (date), followed by the contents from byte `from` |
+| `put`: `path` (folder; empty: Downloads), `name`, `s`, `m` | `go`; the phone sends the contents, and the PC replies `done` with `name`, the name it ended up with. `s` is only used to reserve space (negative: unknown) |
+
+Contents travel in **type 2** messages, each with a piece of up to 64 KB. When sending to the PC, an empty piece means "that's all". To cancel, the connection is closed.
+
+Paths must be complete and belong to a drive or a network folder. Incoming files are written under a temporary name and get their own once complete; they never replace another file: `photo (1).jpg`. There is no command to delete, move or rename anything.
 
 ## Movement (UDP)
 

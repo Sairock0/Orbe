@@ -5,6 +5,9 @@ import android.content.Context
 import android.os.PowerManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.orbe.files.Browser
+import app.orbe.files.TransferService
+import app.orbe.files.Transfers
 import app.orbe.net.Link
 import app.orbe.net.OrbeClient
 import app.orbe.net.PairingLink
@@ -21,6 +24,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val settingsStore = SettingsStore(app)
     private val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
     val client = OrbeClient(app, store)
+    /** Nada de esto existe hasta que se abre la pestaña Archivos. */
+    private val lazyBrowser = lazy { Browser(app, viewModelScope) }
+    val browser by lazyBrowser
+    val transfers by lazy { Transfers.of(app) }
 
     private val _pcs = MutableStateFlow(store.all())
     private val _settings = MutableStateFlow(settingsStore.load())
@@ -83,6 +90,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * despierta; reconectaría y volvería a dormirse una y otra vez, gastando batería.
      */
     fun hidden() {
+        Transfers.watched = false
+        if (lazyBrowser.isInitialized()) browser.rest()
         sleep?.cancel()
         sleep = viewModelScope.launch {
             var seconds = 30
@@ -97,6 +106,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun visible() {
+        Transfers.watched = true
+        TransferService.hush(getApplication())
         sleep?.cancel()
         resumeWith?.let(client::resume)
         resumeWith = null

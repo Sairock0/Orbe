@@ -47,6 +47,13 @@ internal static class Native
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+    /// <summary>
+    /// Un movimiento de cero puntos. Windows solo deja traer programas al frente a quien dio la última orden de ratón o
+    /// teclado: con esto vuelve a ser Orbe aunque lo último lo hiciera alguien sentado al PC.
+    /// </summary>
+    public static void ClaimInput() => SendInput(1, [new() { type = InputMouse }], Marshal.SizeOf<INPUT>());
+
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] public static extern bool GetClipCursor(out RECT r);
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);

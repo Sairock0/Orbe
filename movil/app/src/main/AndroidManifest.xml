@@ -6,6 +6,12 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Que una copia larga siga con la pantalla apagada, y su notificación. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Guardar en Descargas; desde Android 10 ya no hace falta. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <!-- Sin cámara también se instala: el enlace del QR se puede abrir desde otra app. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -39,6 +45,8 @@
                 <data android:scheme="orbe" android:host="pair" />
             </intent-filter>
         </activity>
+
+        <service android:name=".files.TransferService" android:exported="false" android:foregroundServiceType="dataSync" />
 
         <!-- Que el lector de códigos gire con el teléfono. -->
         <activity

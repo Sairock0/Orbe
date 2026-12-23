@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -51,7 +53,7 @@ import app.orbe.R
 import app.orbe.input.TouchpadView
 import app.orbe.net.Pc
 
-private enum class Tab { Control, Media, Keyboard, Settings }
+private enum class Tab { Control, Media, Keyboard, Files, Settings }
 
 @Composable
 fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
@@ -62,13 +64,18 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
     val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(if (tab == Tab.Keyboard) edges.union(WindowInsets.ime) else edges)) {
         val wide = maxWidth > maxHeight && maxWidth >= 480.dp || maxWidth >= 600.dp
+        val tight = wide && maxWidth < 720.dp
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TopBar(model, pc, reconnecting) { if (wide) Tabs(tab, Modifier) { tab = it } }
+            TopBar(model, pc, reconnecting, tight) {
+                if (tight) Row { Tabs(tab, Modifier, PaddingValues(10.dp)) { tab = it } }
+                else if (wide) Tabs(tab, Modifier) { tab = it }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     Tab.Control -> NavigationTab(model, wide)
                     Tab.Media -> MediaTab(model, wide)
                     Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize(), wide)
+                    Tab.Files -> FilesTab(model, pc)
                     Tab.Settings -> SettingsTab(model)
                 }
             }
@@ -78,7 +85,7 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
 }
 
 @Composable
-private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @Composable RowScope.() -> Unit) {
+private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: Boolean, tabs: @Composable RowScope.() -> Unit) {
     val screens by model.client.screens.collectAsStateWithLifecycle()
     val cursor by model.client.cursor.collectAsStateWithLifecycle()
     val sound by model.client.sound.collectAsStateWithLifecycle()
@@ -91,10 +98,12 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @C
             Text(pc.name, color = Tone.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(if (reconnecting) R.string.reconnecting else R.string.connected),
-                color = if (reconnecting) Tone.Warn else Tone.Soft, fontSize = 13.sp, maxLines = 1,
+                color = if (reconnecting) Tone.Warn else Tone.Soft, autoSize = TextAutoSize.StepBased(9.sp, 13.sp, 0.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (screens.size > 1) Key({ choosing = true }, icon = R.drawable.ic_screens, label = stringResource(R.string.screens), iconSize = 22.dp)
+        // Un teléfono pequeño en horizontal no tiene sitio para el nombre y las pestañas a la vez.
+        val screensName = stringResource(R.string.screens)
+        if (screens.size > 1) Key({ choosing = true }, icon = R.drawable.ic_screens, label = if (tight) null else screensName, description = screensName, iconSize = 22.dp)
         if (sound != null) Key({ hearing = true }, icon = R.drawable.ic_speaker, description = stringResource(R.string.sound_title), iconSize = 22.dp)
         Key({ power = true }, icon = R.drawable.ic_power, description = stringResource(R.string.power), iconSize = 22.dp)
         tabs()
@@ -151,15 +160,16 @@ private fun PowerMenu(name: String, onDismiss: () -> Unit, onPick: (String) -> U
 }
 
 @Composable
-private fun Tabs(current: Tab, each: Modifier, onSelect: (Tab) -> Unit) = listOf(
+private fun Tabs(current: Tab, each: Modifier, padding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp), onSelect: (Tab) -> Unit) = listOf(
     Triple(Tab.Control, R.drawable.ic_pad, R.string.tab_control),
     Triple(Tab.Media, R.drawable.ic_media, R.string.tab_media),
     Triple(Tab.Keyboard, R.drawable.ic_keyboard, R.string.tab_keyboard),
+    Triple(Tab.Files, R.drawable.ic_folder, R.string.tab_files),
     Triple(Tab.Settings, R.drawable.ic_settings, R.string.tab_settings),
 ).forEach { (tab, icon, name) ->
     Key(
         { onSelect(tab) }, each, icon = icon, description = stringResource(name),
-        color = Color.Transparent, ink = if (tab == current) Tone.Accent else Tone.Soft,
+        color = Color.Transparent, ink = if (tab == current) Tone.Accent else Tone.Soft, padding = padding,
     )
 }
 
