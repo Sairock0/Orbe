@@ -3,6 +3,11 @@ using Orbe.Input;
 
 namespace Orbe.Tests;
 
+/// <summary>Mide milisegundos: con las demás pruebas a la vez, el equipo tarda en atenderla y parece que falla el puntero.</summary>
+[CollectionDefinition("Con cronómetro", DisableParallelization = true)]
+public class Timed;
+
+[Collection("Con cronómetro")]
 public class PacerTests
 {
     [Fact]

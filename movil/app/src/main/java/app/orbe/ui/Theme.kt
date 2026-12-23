@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
@@ -120,7 +121,7 @@ internal fun ToolKey(onPress: () -> Unit, icon: Int, label: String, vibrate: Boo
         val size = if (small) 11.sp else 13.sp
         Text(
             label, color = Tone.Ink, autoSize = TextAutoSize.StepBased(8.sp, size, 0.5.sp), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-            lineHeight = if (small) 12.sp else 15.sp, softWrap = words, maxLines = if (words) 2 else 1, overflow = TextOverflow.Ellipsis,
+            lineHeight = 1.13.em, softWrap = words, maxLines = if (words) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }

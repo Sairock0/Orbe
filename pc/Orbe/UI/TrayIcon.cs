@@ -10,6 +10,7 @@ namespace Orbe.UI;
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
+    internal const string ClassName = "Orbe.Icono"; // No cambiarlo: por él encuentra una versión nueva a la vieja (Upgrade).
     private const uint TrayMessage = 0x8001, RunMessage = 0x8002; // WM_APP + 1 y + 2
     private const int RetryTimer = 1;
 
@@ -25,7 +26,7 @@ internal sealed class TrayIcon : IDisposable
         _tooltip = tooltip;
         _procedure = Handle;
         var module = GetModuleHandleW(null);
-        var type = new WNDCLASSW { lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_procedure), hInstance = module, lpszClassName = "Orbe.Icono" };
+        var type = new WNDCLASSW { lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_procedure), hInstance = module, lpszClassName = ClassName };
         RegisterClassW(ref type);
         // Una ventana normal que nunca se enseña: las de "solo mensajes" no reciben los avisos de pantallas ni de la barra de tareas.
         _window = CreateWindowExW(0, type.lpszClassName, "Orbe", 0, 0, 0, 0, 0, 0, 0, module, 0);
@@ -121,7 +122,7 @@ internal sealed class TrayIcon : IDisposable
                 case 0x007E: // WM_DISPLAYCHANGE
                     DisplaysChanged?.Invoke();
                     return 0;
-                case 0x0010: // WM_CLOSE: alguien pide que el programa termine.
+                case 0x0010: // WM_CLOSE: una versión nueva pide el sitio, o alguien que el programa termine.
                 case 0x0016 when w != 0: // WM_ENDSESSION: Windows se apaga o se cierra la sesión.
                     ExitRequested?.Invoke();
                     return 0;

@@ -92,11 +92,12 @@
     <string name="power_confirm_yes">Sí</string>
     <string name="tab_media">Multimedia</string>
     <string name="media_any">Multimedia</string>
-    <string name="media_any_body">Abre Stremio, YouTube, Netflix, Spotify o VLC en el PC: los botones se adaptan al programa que esté delante.</string>
+    <string name="media_any_body">Abre Stremio, YouTube, Netflix, Spotify o VLC en el PC: los botones se adaptan al que esté reproduciendo.</string>
     <string name="media_unknown_title">Reproduciendo</string>
     <string name="media_fullscreen">Pantalla completa</string>
     <string name="media_subtitles">Subtítulos</string>
     <string name="media_audio">Audio</string>
+    <string name="media_episodes">Capítulos</string>
     <string name="media_progress">Por dónde va el video</string>
     <string name="media_progress_of">%1$s de %2$s</string>
     <string name="media_skip">Saltar intro</string>
@@ -110,7 +111,7 @@
     <string name="key_pgup">RePág</string>
     <string name="key_pgdn">AvPág</string>
     <string name="key_del">Supr</string>
-    <string name="media_pad_hint">Desliza para mover el ratón y toca para hacer clic: sirve para elegir subtítulos o audio</string>
+    <string name="media_pad_hint">Desliza para mover el ratón y toca para hacer clic: sirve para elegir subtítulos, audio o capítulo</string>
     <string name="nav_back">Atrás</string>
     <string name="nav_start">Inicio</string>
     <string name="nav_windows">Ventanas</string>

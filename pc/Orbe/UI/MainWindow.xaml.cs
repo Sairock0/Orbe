@@ -20,7 +20,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         (_app, _options) = (app, options);
-        AutostartBox.IsChecked = Autostart.Enabled;
         _renew.Tick += (_, _) => _app.Send("code");
         Closed += (_, _) => _renew.Stop();
         SourceInitialized += (_, _) => DarkTitleBar();
@@ -32,6 +31,7 @@ public partial class MainWindow : Window
         ApplyTexts();
         FirewallPanel.Visibility = state.Listening ? Visibility.Collapsed : Visibility.Visible;
         MainPanel.Visibility = state.Listening ? Visibility.Visible : Visibility.Collapsed;
+        AutostartBox.IsChecked = Autostart.Enabled; // Al conceder el permiso puede haber pasado a esta versión.
         if (!state.Listening) return;
         if (state.PairingUri is { } uri) ShowCode(uri);
 

@@ -132,7 +132,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
         text.chunked(1000).forEach { part -> send("text") { put("text", part).put("m", JSONArray(modifiers.toList())) } }
     fun jump(screen: String) = send("jump") { put("d", screen) }
 
-    /** El PC traduce la acción a los atajos del reproductor de delante. Con un PC antiguo, teclas multimedia y flechas. */
+    /** El PC traduce la acción a los atajos del reproductor. Con un PC antiguo, teclas multimedia y flechas. */
     fun media(action: String) {
         if (_media.value != null) return send("media") { put("a", action) }
         when (action) {

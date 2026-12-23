@@ -29,8 +29,8 @@ data class ProgramVolume(val name: String?, val level: Int, val muted: Boolean) 
 }
 
 /**
- * El reproductor que hay delante en el PC. [app] vacío: ninguno conocido (se usan las teclas multimedia).
- * [can]: acciones que entiende ("play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "skip").
+ * El reproductor que se maneja en el PC. [app] vacío: ninguno conocido (se usan las teclas multimedia).
+ * [can]: acciones que entiende ("play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "episodes", "skip").
  */
 data class Media(val app: String, val name: String, val can: Set<String>, val title: String?, val artist: String?)
 

@@ -1,26 +1,29 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json.Nodes;
 using Orbe.Platform;
 using Windows.Media.Control;
 
 namespace Orbe.Media;
 
-/// <summary>Qué reproductor hay delante y qué suena, para adaptar los botones del teléfono.</summary>
-public sealed record MediaState(Player Player, string? Title, string? Artist, MediaTime? Time = null)
+/// <summary>Qué reproductor se maneja y qué suena, para adaptar los botones del teléfono.</summary>
+/// <param name="More">Acciones que no tienen tecla, pero la página que suena sí ofrece.</param>
+public sealed record MediaState(Player Player, string? Title, string? Artist, MediaTime? Time = null, IReadOnlyList<string>? More = null)
 {
     public JsonObject ToJson() => new()
     {
         ["t"] = "media", ["app"] = Player.Id, ["name"] = Player.Name,
-        ["can"] = new JsonArray([.. Player.Can.Select(a => (JsonNode)a)]), ["title"] = Title, ["artist"] = Artist
+        ["can"] = new JsonArray([.. Player.Can.Concat(More ?? []).Select(a => (JsonNode)a)]), ["title"] = Title, ["artist"] = Artist
     };
 }
 
 public interface IMediaWatcher
 {
-    /// <summary>Se lee en el momento: el reproductor de delante ahora mismo.</summary>
-    Player Foreground();
+    /// <summary>
+    /// Hace <paramref name="action"/> en el reproductor. Se mira cuál es en el momento, no el último que se avisó.
+    /// </summary>
+    /// <returns>El atajo que falta pulsar, con el reproductor ya delante. Null: no hay nada que pulsar.</returns>
+    Combo? Act(string action);
     MediaState Read();
     /// <summary>Cambia el volumen de un programa: el reproductor de delante o, con <paramref name="background"/>, también el que suene de fondo.</summary>
     /// <returns>Null si no hay ninguno.</returns>
@@ -35,33 +38,119 @@ public interface IMediaWatcher
 public sealed record MediaTrack(string Source, string Title, string Artist, bool Playing, double Rate, TimeSpan Position, TimeSpan Duration, bool CanSeek)
 {
     public long ReadAt { get; init; } = Stopwatch.GetTimestamp();
+    /// <summary>El programa (o la página del navegador) deja pasar al siguiente o al anterior desde fuera.</summary>
+    public bool CanNext { get; init; }
+    public bool CanPrevious { get; init; }
     /// <summary>A quién pedirle los saltos: dos ventanas del mismo programa comparten <see cref="Source"/>.</summary>
     internal GlobalSystemMediaTransportControlsSession? Session { get; init; }
 }
 
 /// <param name="simulate">En pruebas: recibe la acción y el programa en vez de hacer el cambio.</param>
-/// <param name="front">En pruebas: programa y título de la ventana de delante.</param>
-public sealed class MediaWatcher(Action<string, string>? simulate = null, Func<(string Process, string Title)>? front = null) : IMediaWatcher
+public sealed class MediaWatcher(Action<string, string>? simulate = null, IOpenWindows? windows = null) : IMediaWatcher
 {
+    private static readonly TimeSpan Jump = TimeSpan.FromSeconds(10);
+
+    private readonly IOpenWindows _windows = windows ?? new OpenWindows();
     private readonly Lock _gate = new();
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
-    private MediaTrack[] _tracks = []; // La primera es la que Windows considera principal.
+    internal MediaTrack[] _tracks = []; // La primera es la que Windows considera principal.
     private (string Source, string Title) _shown;
     private int _id;
     private (MediaJump Jump, long At)? _jump;
     private long _askedAt;
     private int _asking;
-    private (uint Pid, string Name) _process;
 
-    public Player Foreground()
+    /// <summary>El reproductor que se maneja: el de delante o, si delante no hay ninguno, el que tenga un video detrás o en otra pantalla.</summary>
+    private (Player Player, AppWindow Window, bool Behind) Target()
     {
-        var (process, title) = ForegroundWindow();
-        return Players.Match(process, title);
+        var front = _windows.Front();
+        var player = Players.Match(front.Process, front.Title);
+        if (player != Players.Other) return (player, front, false);
+        MediaTrack[] tracks;
+        lock (_gate) tracks = _tracks;
+        return Behind(tracks, _windows.All()) is { } behind ? (behind.Player, behind.Window, true) : (player, front, false);
+    }
+
+    internal static (Player Player, AppWindow Window)? Behind(IReadOnlyList<MediaTrack> tracks, IReadOnlyList<AppWindow> windows)
+    {
+        var players = windows.Select(w => (Player: Players.Match(w.Process, w.Title), Window: w)).Where(p => p.Player != Players.Other).ToList();
+        if (Choose(tracks, Players.Other, "", "") is { } track)
+        {
+            // Primero YouTube, que se reconoce por el título del video: Netflix valdría para cualquier pestaña del navegador.
+            foreach (var p in players.OrderBy(p => p.Player == Players.YouTube ? 0 : 1))
+                if (Belongs(track, p.Player, p.Window.Process, p.Window.Title)) return p;
+            if (track.Playing) return null; // Suena un programa que no se conoce.
+        }
+        // VLC no le cuenta a Windows lo que reproduce, pero lo pone en su título.
+        var vlc = players.FirstOrDefault(p => p.Player == Players.Vlc && Players.TitleFrom(p.Player, p.Window.Title) is not null);
+        return vlc.Window is null ? null : vlc;
+    }
+
+    public Combo? Act(string action)
+    {
+        var (player, window, behind) = Target();
+        var known = player.Keys.TryGetValue(action, out var combo);
+        // Lo que se pueda pedir a través de Windows no le quita la ventana de delante a nadie.
+        if ((behind || !known) && Ask(action, known, player, window)) return null;
+        if (!known) return null;
+        if (!behind || combo.Anywhere) return combo;
+        if (simulate is not null) simulate("front", window.Process);
+        else if (!_windows.BringToFront(window)) return null; // El atajo caería en otro programa.
+        return combo;
+    }
+
+    /// <summary>Pide la acción por los controles multimedia de Windows. False: no se puede, hace falta el atajo.</summary>
+    private bool Ask(string action, bool known, Player player, AppWindow window)
+    {
+        var (track, time) = Shown(player, window);
+        if (track is null) return false;
+        switch (action)
+        {
+            case "play" when known:
+                Ask(s => s.TryTogglePlayPauseAsync());
+                return true;
+            case "back" or "forward" when known && time is { CanSeek: true }:
+                SeekTo(track, time, time.Position + (action == "back" ? -Jump : Jump));
+                return true;
+            case "next" or "prev" when Skips(track, player, window).Contains(action):
+                Ask(s => action == "next" ? s.TrySkipNextAsync() : s.TrySkipPreviousAsync());
+                return true;
+            default:
+                return false;
+        }
+
+        void Ask(Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> what)
+        {
+            if (simulate is not null) simulate(action, track.Source);
+            else if (track.Session is { } session) _ = AskAsync(session, what);
+        }
+    }
+
+    private static async Task AskAsync(GlobalSystemMediaTransportControlsSession session, Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> what)
+    {
+        try
+        {
+            await what(session);
+        }
+        catch (Exception e)
+        {
+            Log.Error("El reproductor no contestó", e);
+        }
+    }
+
+    /// <summary>
+    /// "next" y "prev" si la página los ofrece, por ejemplo el siguiente capítulo. Solo en navegadores: es la página quien decide
+    /// qué hacen. Stremio no los ofrece.
+    /// </summary>
+    private static IReadOnlyList<string> Skips(MediaTrack? track, Player player, AppWindow window)
+    {
+        if (track is null || player == Players.Other || !Players.IsBrowser(window.Process)) return [];
+        return (track.CanPrevious, track.CanNext) switch { (true, true) => ["prev", "next"], (true, _) => ["prev"], (_, true) => ["next"], _ => [] };
     }
 
     public ProgramVolume? Volume(string action, bool background)
     {
-        var (process, title) = ForegroundWindow();
+        var (_, process, title) = _windows.Front();
         try
         {
             return AppVolume.Change(action, process, Players.Match(process, title), background, simulate is null ? null : p => simulate(action, p));
@@ -76,24 +165,28 @@ public sealed class MediaWatcher(Action<string, string>? simulate = null, Func<(
     public MediaState Read()
     {
         AskWindows();
-        var (process, title) = ForegroundWindow();
-        var player = Players.Match(process, title);
-        var (track, time) = Shown(player, process, title);
-        var shownTitle = Players.TitleFrom(player, title);
-        return shownTitle is not null || track is null
-            ? new MediaState(player, shownTitle, null, time)
-            : new MediaState(player, Blank(track.Title), Blank(track.Artist), time);
+        var (player, window, _) = Target();
+        var (track, time) = Shown(player, window);
+        var title = Players.TitleFrom(player, window.Title);
+        var more = Skips(track, player, window).Where(a => !player.Keys.ContainsKey(a)).ToArray();
+        return title is not null || track is null
+            ? new MediaState(player, title, null, time, more)
+            : new MediaState(player, Blank(track.Title), Blank(track.Artist), time, more);
     }
 
     public void Seek(int id, TimeSpan position)
     {
-        var (process, title) = ForegroundWindow();
-        var (track, time) = Shown(Players.Match(process, title), process, title);
-        if (track is null || time is not { CanSeek: true } || time.Id != id) return;
+        var (player, window, _) = Target();
+        var (track, time) = Shown(player, window);
+        if (track is not null && time is { CanSeek: true } && time.Id == id) SeekTo(track, time, position);
+    }
+
+    private void SeekTo(MediaTrack track, MediaTime time, TimeSpan position)
+    {
         // Justo en el final, el programa cerraría el video o pasaría al siguiente: se deja un segundo.
         var end = time.Duration - TimeSpan.FromSeconds(1);
         position = time.Clamp(position < end ? position : end);
-        lock (_gate) _jump = (new MediaJump(id, position), Stopwatch.GetTimestamp());
+        lock (_gate) _jump = (new MediaJump(time.Id, position), Stopwatch.GetTimestamp());
         if (simulate is not null) simulate($"seek {position:h\\:mm\\:ss}", track.Source);
         else _ = SeekAsync(track.Session, position);
     }
@@ -113,11 +206,11 @@ public sealed class MediaWatcher(Action<string, string>? simulate = null, Func<(
     }
 
     /// <summary>Lo que se enseña en el teléfono y por dónde va.</summary>
-    private (MediaTrack? Track, MediaTime? Time) Shown(Player player, string process, string windowTitle)
+    private (MediaTrack? Track, MediaTime? Time) Shown(Player player, AppWindow window)
     {
         lock (_gate)
         {
-            if (Choose(_tracks, player, process, windowTitle) is not { } track) return (null, null);
+            if (Choose(_tracks, player, window.Process, window.Title) is not { } track) return (null, null);
             if (_shown != (track.Source, track.Title))
             {
                 _shown = (track.Source, track.Title);
@@ -131,7 +224,7 @@ public sealed class MediaWatcher(Action<string, string>? simulate = null, Func<(
     }
 
     /// <summary>
-    /// De todo lo que suena en el PC, lo del reproductor de delante; si delante no hay ninguno, lo que esté en marcha.
+    /// De todo lo que suena en el PC, lo de ese reproductor; con <see cref="Players.Other"/>, lo que esté en marcha.
     /// </summary>
     internal static MediaTrack? Choose(IReadOnlyList<MediaTrack> tracks, Player player, string process, string windowTitle)
     {
@@ -199,9 +292,10 @@ public sealed class MediaWatcher(Action<string, string>? simulate = null, Func<(
             var rate = state.PlaybackRate is > 0 and var r ? r : 1;
             // Los programas solo avisan de su posición de vez en cuando: hay que sumar lo que ha pasado desde entonces.
             var age = playing && line.LastUpdatedTime.Year > 2000 ? DateTimeOffset.UtcNow - line.LastUpdatedTime : TimeSpan.Zero;
+            var controls = state.Controls;
             return new MediaTrack(session.SourceAppUserModelId ?? "", title, artist, playing, rate,
                 line.Position - line.StartTime + (age > TimeSpan.Zero ? age * rate : TimeSpan.Zero), line.EndTime - line.StartTime,
-                state.Controls.IsPlaybackPositionEnabled) { Session = session };
+                controls.IsPlaybackPositionEnabled) { Session = session, CanNext = controls.IsNextEnabled, CanPrevious = controls.IsPreviousEnabled };
         }
         catch (COMException)
         {
@@ -221,29 +315,4 @@ public sealed class MediaWatcher(Action<string, string>? simulate = null, Func<(
             return ("", ""); // Aún no ha dicho qué reproduce, pero su posición ya vale.
         }
     }
-
-    private (string Process, string Title) ForegroundWindow()
-    {
-        if (front is not null) return front();
-        var window = GetForegroundWindow();
-        if (window == 0) return ("", "");
-        GetWindowThreadProcessId(window, out var pid);
-        var text = new StringBuilder(512);
-        GetWindowText(window, text, text.Capacity);
-        string name;
-        lock (_gate)
-        {
-            if (_process.Pid != pid)
-            {
-                try { using var p = Process.GetProcessById((int)pid); _process = (pid, p.ProcessName); }
-                catch (ArgumentException) { _process = (pid, ""); }
-            }
-            name = _process.Name;
-        }
-        return (name, text.ToString());
-    }
-
-    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint window, StringBuilder text, int max);
 }

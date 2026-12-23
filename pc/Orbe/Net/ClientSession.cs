@@ -180,7 +180,6 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 if (m.Text("text") is { Length: > 0 and <= 4096 } text) _input.Type(text, Modifiers(m));
                 break;
             case "media":
-                // Se mira el programa de delante en el momento de pulsar, no el último que se avisó.
                 if (m.Text("a") is not { } what) break;
                 if (Player.Volume.Contains(what))
                 {
@@ -193,7 +192,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                     // Botones del teléfono: el reproductor de delante y, si no hay, el general, como las teclas de volumen.
                     else if (server.Media.Volume(what, background: false) is null && Keys.Find(what) is { } vk) _input.Press(vk, []);
                 }
-                else if (server.Media.Foreground().Keys.TryGetValue(what, out var combo))
+                else if (server.Media.Act(what) is { } combo)
                 {
                     _input.Press(combo.Key, combo.Modifiers);
                 }
