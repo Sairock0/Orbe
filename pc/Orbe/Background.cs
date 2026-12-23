@@ -33,9 +33,9 @@ internal sealed class Background
         var instance = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(options.DataDirectory.ToUpperInvariant())))[..16];
         using var single = new Mutex(true, $@"Local\Orbe.{instance}", out var first);
         using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\Orbe.{instance}.Show");
-        if (!first)
+        if (!first && !Upgrade.TakeOver(single, options.DataDirectory))
         {
-            // Ya hay un Orbe abierto: se le cede el permiso para ponerse delante y se le pide que enseñe la ventana.
+            // Ya hay un Orbe abierto, igual o más nuevo: se le cede el permiso para ponerse delante y se le pide que enseñe la ventana.
             Foreground.AllowAnyone();
             showSignal.Set();
             return 0;
@@ -105,6 +105,7 @@ internal sealed class Background
         }
         _server.Changed += () => _tray.Post(Refresh); // Llega desde los hilos de red.
         _server.Start();
+        if (_options.IsReal) Autostart.Renew(); // Ya con permiso y en marcha: es la versión que se va a usar.
         Log.Write($"Escuchando en el puerto {_server.Port}: {string.Join(", ", OrbeServer.LocalAddresses())}");
         return true;
     }

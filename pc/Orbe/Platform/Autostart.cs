@@ -21,4 +21,27 @@ public static class Autostart
             else key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
     }
+
+    /// <summary>Si Windows abre al iniciar una versión anterior, pasa a abrir esta. Si no abre ninguna, se queda así.</summary>
+    public static void Renew()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(KeyPath, writable: true);
+            if (key?.GetValue(ValueName) is not string command || !IsStale(command, Upgrade.Mine, File.Exists, Upgrade.VersionOf)) return;
+            key.SetValue(ValueName, Command);
+            Log.Write("El inicio con Windows pasa a abrir esta versión");
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            Log.Error("No se pudo actualizar el inicio con Windows", e);
+        }
+    }
+
+    /// <summary>Apunta a una versión anterior o a un archivo que ya no está.</summary>
+    internal static bool IsStale(string command, Version mine, Func<string, bool> exists, Func<string, Version?> versionOf)
+    {
+        var path = command.StartsWith('"') && command.IndexOf('"', 1) is > 0 and var end ? command[1..end] : command.Split(' ')[0];
+        return !exists(path) || Upgrade.IsOlder(versionOf(path), mine);
+    }
 }

@@ -1,7 +1,11 @@
 namespace Orbe.Media;
 
 /// <summary>Un atajo: tecla y modificadores (códigos de tecla virtual de Windows).</summary>
-public readonly record struct Combo(ushort Key, params ushort[] Modifiers);
+public readonly record struct Combo(ushort Key, params ushort[] Modifiers)
+{
+    /// <summary>Una tecla multimedia: Windows se la da a quien esté sonando, aunque no esté delante.</summary>
+    public bool Anywhere => Key is >= 0xAD and <= 0xB3;
+}
 
 /// <summary>Un reproductor y las teclas que entiende. Los botones del teléfono son "acciones"; cada programa las traduce a sus atajos.</summary>
 /// <param name="OwnVolume">El volumen se cambia en el mezclador de Windows, solo para este programa.</param>
@@ -9,7 +13,7 @@ public readonly record struct Combo(ushort Key, params ushort[] Modifiers);
 public sealed record Player(string Id, string Name, IReadOnlyDictionary<string, Combo> Keys, bool OwnVolume = false, bool CanSeek = true)
 {
     /// <summary>Acciones en el orden en que las muestra el teléfono.</summary>
-    public static readonly string[] Actions = ["play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "skip"];
+    public static readonly string[] Actions = ["play", "prev", "next", "back", "forward", "fullscreen", "subtitles", "audio", "episodes", "skip"];
 
     /// <summary>
     /// Siempre disponibles. Al verlas en la lista, el teléfono manda los botones de volumen como acción multimedia (desde 0.4.2).
@@ -28,11 +32,12 @@ public static class Players
 
     // Atajos comprobados en la documentación o el código de cada programa.
     // Stremio: shortcuts.json de stremio-web (las flechas saltan 10 s por defecto; Mayús+N, siguiente episodio;
-    // S abre el menú de subtítulos, C solo los enciende y apaga).
+    // S abre el menú de subtítulos, C solo los enciende y apaga; I abre la ficha lateral, que en una serie es la lista de
+    // capítulos y temporadas: no hay tecla para el capítulo anterior).
     public static readonly Player Stremio = new("stremio", "Stremio", new Dictionary<string, Combo>
     {
         ["play"] = new(Space), ["back"] = new(Left), ["forward"] = new(Right), ["next"] = K('N', Shift),
-        ["fullscreen"] = K('F'), ["subtitles"] = K('S'), ["audio"] = K('A')
+        ["fullscreen"] = K('F'), ["subtitles"] = K('S'), ["audio"] = K('A'), ["episodes"] = K('I')
     }, OwnVolume: true);
 
     // YouTube: J y L saltan 10 s (las flechas solo 5).
@@ -43,7 +48,7 @@ public static class Players
     }, OwnVolume: true);
 
     // Netflix: las flechas saltan 10 s; S salta la intro. Si el navegador le mueve el video por su cuenta, su reproductor
-    // se para con un error (bugzilla 1880237): la barra solo informa.
+    // se para con un error (bugzilla 1880237): la barra solo informa. No tiene tecla para cambiar de capítulo.
     public static readonly Player Netflix = new("netflix", "Netflix", new Dictionary<string, Combo>
     {
         ["play"] = new(Space), ["back"] = new(Left), ["forward"] = new(Right), ["fullscreen"] = K('F'), ["skip"] = K('S')

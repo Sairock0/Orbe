@@ -92,11 +92,12 @@
     <string name="power_confirm_yes">Yes</string>
     <string name="tab_media">Media</string>
     <string name="media_any">Media</string>
-    <string name="media_any_body">Open Stremio, YouTube, Netflix, Spotify or VLC on the PC: the buttons adapt to the program in front.</string>
+    <string name="media_any_body">Open Stremio, YouTube, Netflix, Spotify or VLC on the PC: the buttons adapt to the one playing.</string>
     <string name="media_unknown_title">Playing</string>
     <string name="media_fullscreen">Full screen</string>
     <string name="media_subtitles">Subtitles</string>
     <string name="media_audio">Audio</string>
+    <string name="media_episodes">Episodes</string>
     <string name="media_progress">Video progress</string>
     <string name="media_progress_of">%1$s of %2$s</string>
     <string name="media_skip">Skip intro</string>
@@ -110,7 +111,7 @@
     <string name="key_pgup">PgUp</string>
     <string name="key_pgdn">PgDn</string>
     <string name="key_del">Del</string>
-    <string name="media_pad_hint">Slide to move the mouse, tap to click: handy for picking subtitles or audio</string>
+    <string name="media_pad_hint">Slide to move the mouse, tap to click: handy for picking subtitles, audio or an episode</string>
     <string name="nav_back">Back</string>
     <string name="nav_start">Start</string>
     <string name="nav_windows">Windows</string>

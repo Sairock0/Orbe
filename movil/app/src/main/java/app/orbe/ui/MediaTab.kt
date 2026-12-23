@@ -48,8 +48,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 /**
- * Mando a distancia: qué suena, los botones que entiende el reproductor de delante y un panel pequeño.
- * El panel hace falta porque los menús de subtítulos y audio de Stremio solo se manejan con el ratón.
+ * Mando a distancia: qué suena, los botones que entiende el reproductor y un panel pequeño.
+ * El panel hace falta porque los menús de subtítulos, audio y capítulos de Stremio solo se manejan con el ratón.
  */
 @Composable
 fun MediaTab(model: MainViewModel, wide: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -75,6 +75,7 @@ fun MediaTab(model: MainViewModel, wide: Boolean) = BoxWithConstraints(Modifier.
         Triple("fullscreen", R.drawable.ic_fullscreen, R.string.media_fullscreen),
         Triple("subtitles", R.drawable.ic_subtitles, R.string.media_subtitles),
         Triple("audio", R.drawable.ic_audio, R.string.media_audio),
+        Triple("episodes", R.drawable.ic_episodes, R.string.media_episodes),
         Triple("skip", R.drawable.ic_skip, R.string.media_skip),
     ).filter { it.first in can }
 
@@ -204,10 +205,10 @@ private fun PlaybackKeys(model: MainViewModel, each: Modifier) {
     fun media(action: String, icon: Int, name: Int, main: Boolean = false, repeat: Boolean = false) = Key(
         { model.client.media(action) }, each, icon = icon, description = stringResource(name), repeat = repeat, vibrate = settings.vibrate,
         color = if (main) Tone.Accent else Tone.Key,
-        // Atenuado si el programa de delante no lo tiene (por ejemplo, "anterior" en Stremio).
+        // Atenuado si el programa no lo tiene (por ejemplo, "anterior" en Stremio).
         ink = if (main) Tone.OnAccent else if (playing?.can?.contains(action) == false) Tone.Off else Tone.Ink,
     )
-    // El PC traduce cada botón al atajo del programa de delante: J y L en YouTube, Alt+flechas en VLC…
+    // El PC traduce cada botón al atajo de cada programa: J y L en YouTube, Alt+flechas en VLC…
     media("prev", R.drawable.ic_prev, R.string.previous)
     media("back", R.drawable.ic_back10, R.string.back10, repeat = true)
     media("play", R.drawable.ic_play_pause, R.string.play_pause, main = true)

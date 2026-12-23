@@ -41,7 +41,7 @@ Desde entonces, basta con tocar el icono de Orbe: se conecta solo. El teléfono 
 ## Pestañas
 
 - **Navegación:** el panel del ratón y un mando con flechas y OK. En **Ajustes** eliges los atajos de su fila o la quitas.
-- **Multimedia:** botones que se adaptan a Stremio, YouTube, Netflix, Spotify y VLC. Los de volumen cambian solo el de ese programa, y la barra muestra por dónde va el video y permite saltar a otro punto (en Netflix solo informa; VLC 3 no la tiene).
+- **Multimedia:** botones que se adaptan a Stremio, YouTube, Netflix, Spotify y VLC, aunque el video esté en otra pantalla y trabajes en otra ventana. En Stremio, uno abre la lista de capítulos. Los de volumen cambian solo el de ese programa, y la barra muestra por dónde va el video y permite saltar a otro punto (en Netflix solo informa; VLC 3 no la tiene).
 - **Teclado:** escribir, teclas especiales y atajos.
 - **Archivos:** las carpetas del PC en el teléfono, para abrir algo en el PC o copiarlo en cualquiera de los dos sentidos.
 
@@ -156,7 +156,7 @@ From then on, just tap the Orbe icon: it connects by itself. The phone and the P
 ## Tabs
 
 - **Navigation:** the mouse pad and a remote with arrows and OK. In **Settings** you can choose the shortcuts in its row, or remove it.
-- **Media:** buttons that adapt to Stremio, YouTube, Netflix, Spotify and VLC. The volume ones change only that program, and the bar shows how far the video is and lets you jump to another point (on Netflix it is only informative; VLC 3 does not have it).
+- **Media:** buttons that adapt to Stremio, YouTube, Netflix, Spotify and VLC, even if the video is on another screen while you use another window. In Stremio, one opens the episode list. The volume ones change only that program, and the bar shows how far the video is and lets you jump to another point (on Netflix it is only informative; VLC 3 does not have it).
 - **Keyboard:** typing, special keys and shortcuts.
 - **Files:** the PC's folders on your phone, to open something on the PC or copy it in either direction.
 
