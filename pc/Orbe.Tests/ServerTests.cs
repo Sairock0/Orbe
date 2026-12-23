@@ -43,6 +43,7 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("hello", (string?)hello!["t"]);
         Assert.Equal(3, hello["displays"]!.AsArray().Count);
         Assert.True((bool)hello["displays"]![0]!["tv"]!);
+        Assert.Equal((-5760, 86), ((int)hello["displays"]![0]!["x"]!, (int)hello["displays"]![0]!["y"]!)); // Para dibujar cómo están puestas.
         var secret = (string)hello["secret"]!;
         Assert.DoesNotContain(secret, File.ReadAllText(Path.Combine(_dir, "config.json")));
 
@@ -295,6 +296,30 @@ public sealed class ServerTests : IDisposable
         await phone.SendAsync(new() { ["t"] = "media", ["a"] = "volup", ["app"] = 1 });
         Assert.Null((await phone.ReadUntilAsync("volume"))["name"]);
         Assert.Equal(["voldown Stremio", "volup Spotify"], _media.Volumes);
+        Assert.Empty(_sink.Log);
+    }
+
+    [Fact]
+    public async Task El_telefono_ve_por_donde_va_el_video_y_salta_a_otro_punto()
+    {
+        static (int, int, int, bool) Bar(JsonObject m) => ((int)m["n"]!, (int)m["pos"]!, (int)m["dur"]!, (bool)m["seek"]!);
+        _media.Time = new(7, TimeSpan.FromSeconds(60), TimeSpan.FromMinutes(40), false, 1, true);
+        using var phone = Phone();
+        var hello = await phone.PairAsync();
+        Assert.Equal((7, 60_000, 2_400_000, true), Bar(hello!["time"]!.AsObject()));
+        await Until(() => _server.IsConnected(phone.Id));
+
+        await phone.SendAsync(new() { ["t"] = "seek", ["n"] = 7, ["v"] = 900_000 });
+        JsonObject time;
+        while ((int)(time = (await phone.ReadUntilAsync("time"))!)["pos"]! == 60_000) { }
+        Assert.Equal((7, 900_000, 2_400_000, true), Bar(time));
+
+        // Un salto para el capítulo anterior no hace nada, pero se contesta con la posición de verdad.
+        await phone.SendAsync(new() { ["t"] = "seek", ["n"] = 6, ["v"] = 5_000 });
+        Assert.Equal((7, 900_000, 2_400_000, true), Bar(await phone.ReadUntilAsync("time")));
+
+        _media.Time = null; // Se cerró el video: la barra desaparece.
+        Assert.Equal(0, (int)(await phone.ReadUntilAsync("time"))["dur"]!);
         Assert.Empty(_sink.Log);
     }
 

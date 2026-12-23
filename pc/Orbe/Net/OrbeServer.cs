@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -27,6 +28,9 @@ public sealed class OrbeServer : IDisposable
     private Timer? _cursorTimer, _mediaTimer, _soundTimer;
     private string? _cursorDisplay, _mediaSent;
     private SoundState? _soundSent;
+    private MediaTime? _timeSent;
+    private long _timeSentAt;
+    private int _timeAgain;
     private int _mediaBusy, _soundBusy;
     private int _connections;
 
@@ -143,6 +147,7 @@ public sealed class OrbeServer : IDisposable
     {
         foreach (var old in _sessions.Values.Where(s => s.DeviceId == session.DeviceId)) old.Dispose();
         _sessions[session.Id] = session;
+        Volatile.Write(ref _timeAgain, 1); // El saludo pudo llevar una posición vieja: se vuelve a mandar.
         Changed?.Invoke();
     }
 
@@ -196,7 +201,7 @@ public sealed class OrbeServer : IDisposable
 
     internal JsonArray DisplaysJson() => [.. Displays.All.Select(d => (JsonNode)new JsonObject
     {
-        ["id"] = d.Id, ["name"] = d.Name, ["w"] = d.Right - d.Left, ["h"] = d.Bottom - d.Top, ["primary"] = d.Primary, ["tv"] = d.LooksLikeTv
+        ["id"] = d.Id, ["name"] = d.Name, ["x"] = d.Left, ["y"] = d.Top, ["w"] = d.Right - d.Left, ["h"] = d.Bottom - d.Top, ["primary"] = d.Primary, ["tv"] = d.LooksLikeTv
     })];
 
     private void SendDisplays()
@@ -205,17 +210,26 @@ public sealed class OrbeServer : IDisposable
         foreach (var s in _sessions.Values) s.Send(message);
     }
 
-    /// <summary>Avisa a los teléfonos cuando cambia el reproductor de delante o lo que suena.</summary>
-    private void CheckMedia()
+    /// <summary>Avisa a los teléfonos cuando cambia el reproductor de delante, lo que suena o por dónde va.</summary>
+    /// <param name="moved">Se acaba de pedir un salto: la posición se manda en cualquier caso.</param>
+    internal void CheckMedia(bool moved = false)
     {
+        if (moved) Volatile.Write(ref _timeAgain, 1);
         if (_sessions.IsEmpty || Interlocked.Exchange(ref _mediaBusy, 1) != 0) return;
         try
         {
-            var message = Media.Read().ToJson();
+            var state = Media.Read();
+            var message = state.ToJson();
             var text = message.ToJsonString();
-            if (text == _mediaSent) return;
-            _mediaSent = text;
-            foreach (var s in _sessions.Values) s.Send(message);
+            if (text != _mediaSent)
+            {
+                _mediaSent = text;
+                foreach (var s in _sessions.Values) s.Send(message);
+            }
+            if (Interlocked.Exchange(ref _timeAgain, 0) == 0 && MediaTime.Expected(_timeSent, Stopwatch.GetElapsedTime(_timeSentAt), state.Time)) return;
+            (_timeSent, _timeSentAt) = (state.Time, Stopwatch.GetTimestamp());
+            var time = MediaTime.ToJson(state.Time);
+            foreach (var s in _sessions.Values) s.Send(time);
         }
         catch (Exception e)
         {

@@ -40,6 +40,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `key` | `k`: nombre de la tecla; `m`: modificadores; `a`: `down` o `up` para mantener |
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
+| `seek` | `n`: el video, tal como vino en `time`; `v`: posición en milisegundos. Si ya no es ese video o no admite saltos, no hace nada. El PC contesta siempre con `time` (desde 0.6.0) |
 | `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio` o `skip`. El PC la traduce al atajo del reproductor de delante (desde 0.4.0). También `volup`, `voldown` y `mute`: el volumen propio del programa (Spotify, YouTube, Netflix, VLC) en el mezclador de Windows, o el general si no tiene; el teléfono solo las manda si vienen en `can` (desde 0.4.2; Stremio, desde 0.5.1). Con `app`: 1 nunca se toca el general: si delante no hay un reproductor, vale el reproductor o navegador que suene de fondo, y el PC contesta con `volume` (desde 0.5.1) |
 | `sound` | `a`: `output` con `d`, la salida de sonido a la que pasar; `level` con `v`, el volumen general de 0 a 100; o `mute` con `on`, 1 o 0 (desde 0.5.0) |
 | `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` o `signout` (desde 0.3.0) |
@@ -50,7 +51,8 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `pong` | `n`; `u`: última secuencia recibida por UDP |
 | `udpok` | Llegó el primer paquete UDP |
 | `cursor` | `d`: monitor donde está el puntero |
-| `displays` | `list`: cambió la configuración de pantallas |
+| `displays` | `list`: cambió la configuración de pantallas. De cada una: `id`, `name`, `w`, `h`, `primary`, `tv` y, desde 0.6.0, `x` e `y`, su sitio en el escritorio de Windows |
+| `time` | Por dónde va el video: `n`, un número que cambia con cada video; `pos` y `dur`, en milisegundos (`dur`: 0 si no se sabe); `playing`; `rate`, la velocidad; y `seek`, si admite saltos. Se manda solo cuando cambia algo que el teléfono no puede calcular contando el tiempo, y también va en el `hello` (desde 0.6.0) |
 | `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` o vacío), `name`, `can`: acciones que entiende, `title` y `artist` si se saben. También va en el `hello` (desde 0.4.0) |
 | `volume` | Respuesta a `media` con `app`: 1. `name`: programa al que se le cambió el volumen, o `null` si no suena ninguno; `level`, de 0 a 100, y `muted` (desde 0.5.1) |
 | `sound` | `outputs`: salidas conectadas, con `id`, `name`, `device` (el aparato) y `kind` (`screen`, `headphones`, `speakers` o `digital`); `now`: la que está en uso; `level` y `muted`. Se manda al cambiar algo y también va en el `hello`, donde es `null` si Windows no responde (desde 0.5.0) |

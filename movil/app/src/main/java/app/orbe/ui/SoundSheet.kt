@@ -31,6 +31,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -59,7 +60,7 @@ import kotlin.math.roundToInt
 /** Volumen general y salidas de sonido del PC. Todo pasa en el teléfono: en la pantalla del PC no se abre nada. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SoundSheet(model: MainViewModel, sound: Sound, tv: Screen?, onDismiss: () -> Unit) = ModalBottomSheet(
+fun SoundSheet(model: MainViewModel, sound: Sound, screens: List<Screen>, onDismiss: () -> Unit) = ModalBottomSheet(
     onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Tone.Back, contentColor = Tone.Ink,
 ) {
     val settings by model.settings.collectAsStateWithLifecycle()
@@ -86,16 +87,23 @@ fun SoundSheet(model: MainViewModel, sound: Sound, tv: Screen?, onDismiss: () ->
         )
         Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
             sound.outputs.forEach { output ->
-                OutputRow(output, on = output.id == sound.now, tv = output == sound.of(tv)) {
+                ChoiceRow(output.name, output.device.takeIf { it != output.name }.orEmpty(), output.id == sound.now, {
                     if (settings.vibrate) haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
                     failed = null
                     asked = output
                     model.client.output(output.id)
+                }) { ink ->
+                    val icon = when (output.kind) {
+                        "screen" -> if (sound.isTv(output, screens)) R.drawable.ic_tv else R.drawable.ic_pc
+                        "headphones" -> R.drawable.ic_headphones
+                        "digital" -> R.drawable.ic_digital
+                        else -> R.drawable.ic_speaker
+                    }
+                    Icon(painterResource(icon), null, Modifier.size(26.dp), tint = ink)
                 }
             }
         }
         failed?.let { Text(stringResource(R.string.sound_failed, it.name), Modifier.padding(start = 4.dp), color = Tone.Warn, fontSize = 14.sp) }
-        if (sound.of(tv) != null) Toggle(stringResource(R.string.sound_follow), settings.soundFollows) { model.update { copy(soundFollows = it) } }
     }
 }
 
@@ -140,25 +148,19 @@ private fun Level(model: MainViewModel, sound: Sound) {
     }
 }
 
+/** Una opción de un panel, con la elegida resaltada. */
 @Composable
-private fun OutputRow(output: Output, on: Boolean, tv: Boolean, onPick: () -> Unit) {
+internal fun ChoiceRow(name: String, detail: String, on: Boolean, onPick: () -> Unit, picture: @Composable (Color) -> Unit) {
     val ink = if (on) Tone.OnAccent else Tone.Ink
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Tone.Accent else Tone.Key)
             .selectable(on, role = Role.RadioButton, onClick = onPick).padding(horizontal = 14.dp, vertical = 8.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
-        val icon = when (output.kind) {
-            "screen" -> if (tv) R.drawable.ic_tv else R.drawable.ic_pc
-            "headphones" -> R.drawable.ic_headphones
-            "digital" -> R.drawable.ic_digital
-            else -> R.drawable.ic_speaker
-        }
-        Icon(painterResource(icon), null, Modifier.size(26.dp), tint = ink)
+        picture(ink)
         Column(Modifier.weight(1f)) {
-            Text(output.name, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (output.device.isNotEmpty() && output.device != output.name)
-                Text(output.device, color = if (on) Tone.OnAccent else Tone.Soft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail.isNotEmpty()) Text(detail, color = if (on) Tone.OnAccent else Tone.Soft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (on) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(22.dp), tint = ink)
     }

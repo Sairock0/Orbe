@@ -1,6 +1,8 @@
 package app.orbe
 
 import android.app.Application
+import android.content.Context
+import android.os.PowerManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.orbe.net.Link
@@ -17,6 +19,7 @@ import kotlinx.coroutines.launch
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val store = PcStore(app)
     private val settingsStore = SettingsStore(app)
+    private val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
     val client = OrbeClient(app, store)
 
     private val _pcs = MutableStateFlow(store.all())
@@ -74,11 +77,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _settings.value = _settings.value.change().also(settingsStore::save)
     }
 
-    /** Al salir de la app se conserva la conexión unos segundos, por si solo fue mirar una notificación. */
+    /**
+     * Al salir de la app se conserva la conexión unos segundos, por si solo fue mirar una notificación. Con la pantalla
+     * apagada se corta ya: el teléfono se duerme con la cuenta a medias, el PC se cansa de esperar y al cortar él lo
+     * despierta; reconectaría y volvería a dormirse una y otra vez, gastando batería.
+     */
     fun hidden() {
         sleep?.cancel()
         sleep = viewModelScope.launch {
-            delay(30_000)
+            var seconds = 30
+            while (seconds-- > 0 && power.isInteractive) delay(1000)
             resumeWith = when (val l = client.link.value) {
                 is Link.Online -> l.pc
                 is Link.Connecting -> store.all().find { it.id == store.lastPc }
@@ -90,7 +98,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun visible() {
         sleep?.cancel()
-        resumeWith?.let(client::connect)
+        resumeWith?.let(client::resume)
         resumeWith = null
     }
 

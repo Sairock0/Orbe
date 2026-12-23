@@ -36,17 +36,17 @@ Desde entonces, basta con tocar el icono de Orbe: se conecta solo. El teléfono 
 | Toque con tres dedos | Clic central |
 | Tres dedos arriba / abajo / a los lados | Todas las ventanas / escritorio / cambiar de ventana |
 
-**Ir a la TV** lleva el puntero de un salto a la tele y lo señala con un anillo.
+**Pantallas** muestra tus monitores tal como están puestos en la mesa: toca uno y el puntero salta a él, señalado con un anillo.
 
 ## Pestañas
 
 - **Navegación:** el panel del ratón y un mando con flechas y OK. En **Ajustes** eliges los atajos de su fila o la quitas.
-- **Multimedia:** botones que se adaptan a Stremio, YouTube, Netflix, Spotify y VLC. Los de volumen cambian solo el de ese programa.
+- **Multimedia:** botones que se adaptan a Stremio, YouTube, Netflix, Spotify y VLC. Los de volumen cambian solo el de ese programa, y la barra muestra por dónde va el video y permite saltar a otro punto (en Netflix solo informa; VLC 3 no la tiene).
 - **Teclado:** escribir, teclas especiales y atajos.
 
 ## Cambiar por dónde suena el PC
 
-El botón del altavoz, arriba, muestra en el teléfono las salidas de sonido del PC (tele, auriculares, altavoces…) y el volumen general. Toca una y el sonido pasa a ella; en la pantalla del PC no se abre nada. Si activas **Llevar el sonido a la TV**, cambia solo al pulsar **Ir a la TV** y vuelve a la salida de antes al regresar al monitor.
+El botón del altavoz, arriba, muestra en el teléfono las salidas de sonido del PC (tele, auriculares, altavoces…) y el volumen general. Toca una y el sonido pasa a ella; en la pantalla del PC no se abre nada.
 
 Los botones de volumen del teléfono cambian el del reproductor que esté delante y, si no hay ninguno, el general del PC. Se puede desactivar en **Ajustes**.
 
@@ -138,17 +138,17 @@ From then on, just tap the Orbe icon: it connects by itself. The phone and the P
 | Three-finger tap | Middle click |
 | Three fingers up / down / sideways | All windows / desktop / switch window |
 
-**Go to TV** jumps the pointer straight to the TV and highlights it with a ring.
+**Screens** shows your monitors laid out as they are on your desk: tap one and the pointer jumps to it, highlighted with a ring.
 
 ## Tabs
 
 - **Navigation:** the mouse pad and a remote with arrows and OK. In **Settings** you can choose the shortcuts in its row, or remove it.
-- **Media:** buttons that adapt to Stremio, YouTube, Netflix, Spotify and VLC. The volume ones change only that program.
+- **Media:** buttons that adapt to Stremio, YouTube, Netflix, Spotify and VLC. The volume ones change only that program, and the bar shows how far the video is and lets you jump to another point (on Netflix it is only informative; VLC 3 does not have it).
 - **Keyboard:** typing, special keys and shortcuts.
 
 ## Choose where the PC sound plays
 
-The speaker button at the top shows the PC's sound outputs (TV, headphones, speakers…) and the master volume on your phone. Tap one and the sound moves there; nothing opens on the PC screen. If you turn on **Move the sound to the TV**, it switches by itself when you tap **Go to TV** and returns to the previous output when you go back to the monitor.
+The speaker button at the top shows the PC's sound outputs (TV, headphones, speakers…) and the master volume on your phone. Tap one and the sound moves there; nothing opens on the PC screen.
 
 The phone's volume buttons change the volume of the player in front or, if there is none, the PC's master volume. You can turn this off in **Settings**.
 

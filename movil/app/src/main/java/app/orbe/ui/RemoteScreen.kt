@@ -50,7 +50,6 @@ import app.orbe.MainViewModel
 import app.orbe.R
 import app.orbe.input.TouchpadView
 import app.orbe.net.Pc
-import app.orbe.net.Screen
 
 private enum class Tab { Control, Media, Keyboard, Settings }
 
@@ -70,7 +69,7 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
                     Tab.Control -> NavigationTab(model, wide)
                     Tab.Media -> MediaTab(model, wide)
                     Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize(), wide)
-                    Tab.Settings -> SettingsTab(model, pc)
+                    Tab.Settings -> SettingsTab(model)
                 }
             }
             if (!wide) Row(Modifier.fillMaxWidth()) { Tabs(tab, Modifier.weight(1f)) { tab = it } }
@@ -83,11 +82,9 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @C
     val screens by model.client.screens.collectAsStateWithLifecycle()
     val cursor by model.client.cursor.collectAsStateWithLifecycle()
     val sound by model.client.sound.collectAsStateWithLifecycle()
-    val settings by model.settings.collectAsStateWithLifecycle()
     var choosing by remember { mutableStateOf(false) }
     var power by remember { mutableStateOf(false) }
     var hearing by remember { mutableStateOf(false) }
-    val tv = screens.find { it.id == pc.tv } ?: screens.find { it.tv }
 
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
@@ -97,35 +94,19 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tabs: @C
                 color = if (reconnecting) Tone.Warn else Tone.Soft, fontSize = 13.sp, maxLines = 1,
             )
         }
-        if (screens.size > 1) {
-            val onTv = tv != null && cursor == tv.id
-            Key(
-                {
-                    val target = if (onTv) screens.find { it.primary && it.id != tv.id } ?: screens.first { it.id != tv.id } else tv
-                    if (target == null) choosing = true
-                    else {
-                        model.client.jump(target.id)
-                        if (settings.soundFollows && tv != null) model.client.follow(tv, toTv = !onTv)
-                    }
-                },
-                icon = R.drawable.ic_tv, label = stringResource(if (onTv) R.string.go_back_from_tv else R.string.go_to_tv),
-                iconSize = 22.dp, color = if (onTv) Tone.KeyOn else Tone.Key,
-            )
-        }
+        if (screens.size > 1) Key({ choosing = true }, icon = R.drawable.ic_screens, label = stringResource(R.string.screens), iconSize = 22.dp)
         if (sound != null) Key({ hearing = true }, icon = R.drawable.ic_speaker, description = stringResource(R.string.sound_title), iconSize = 22.dp)
         Key({ power = true }, icon = R.drawable.ic_power, description = stringResource(R.string.power), iconSize = 22.dp)
         tabs()
     }
-    sound?.let { if (hearing) SoundSheet(model, it, tv) { hearing = false } }
+    sound?.let { if (hearing) SoundSheet(model, it, screens) { hearing = false } }
     if (power) PowerMenu(pc.name, onDismiss = { power = false }) {
         power = false
         model.client.power(it)
     }
-    if (choosing) TvPicker(screens, onDismiss = { choosing = false }) {
+    if (choosing) ScreenSheet(screens, cursor, onDismiss = { choosing = false }) {
         choosing = false
-        model.client.setTv(it.id)
         model.client.jump(it.id)
-        if (settings.soundFollows) model.client.follow(it, toTv = true)
     }
 }
 
@@ -168,19 +149,6 @@ private fun PowerMenu(name: String, onDismiss: () -> Unit, onPick: (String) -> U
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
-@Composable
-fun TvPicker(screens: List<Screen>, onDismiss: () -> Unit, onPick: (Screen) -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss, containerColor = Tone.Key,
-    title = { Text(stringResource(R.string.pick_tv)) },
-    text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.pick_tv_body))
-            screens.forEach { s -> Key({ onPick(s) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_tv, label = s.name, color = Tone.KeyOn) }
-        }
-    },
-    confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
-)
 
 @Composable
 private fun Tabs(current: Tab, each: Modifier, onSelect: (Tab) -> Unit) = listOf(

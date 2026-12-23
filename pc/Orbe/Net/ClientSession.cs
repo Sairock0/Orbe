@@ -109,6 +109,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 return Deny("unknown");
         }
 
+        var media = server.Media.Read();
         DeviceId = id;
         Outcome = secret is null ? "conectado" : "emparejado";
         return (true, new JsonObject
@@ -120,7 +121,8 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             ["udp"] = new JsonObject { ["sid"] = Id.ToString("x16"), ["key"] = AppConfig.Encode(_key) },
             ["displays"] = server.DisplaysJson(),
             ["cursor"] = server.Input.CurrentDisplay?.Id,
-            ["media"] = server.Media.Read().ToJson(),
+            ["media"] = media.ToJson(),
+            ["time"] = MediaTime.ToJson(media.Time),
             ["sound"] = server.SoundJson(),
             ["wake"] = (tcp.Client.LocalEndPoint as IPEndPoint)?.Address is { } local ? WakeInfo.For(local) : null
         });
@@ -179,6 +181,10 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 {
                     _input.Press(combo.Key, combo.Modifiers);
                 }
+                break;
+            case "seek":
+                server.Media.Seek(m.Int("n"), TimeSpan.FromMilliseconds(m.Int("v")));
+                server.CheckMedia(moved: true); // Se contesta siempre, también si no se pudo: así la barra no se queda en falso.
                 break;
             case "sound":
                 try

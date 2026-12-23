@@ -29,10 +29,12 @@
     <string name="pad_hint_tap">Toca para hacer clic</string>
     <string name="pad_hint_two">Dos dedos: desplazar o clic derecho</string>
     <string name="pad_description">Panel táctil</string>
-    <string name="go_to_tv">Ir a la TV</string>
-    <string name="go_back_from_tv">Al monitor</string>
-    <string name="pick_tv">Elige tu TV</string>
-    <string name="pick_tv_body">El botón de arriba saltará a esta pantalla.</string>
+    <string name="screens">Pantallas</string>
+    <string name="screens_title">Llevar el puntero a</string>
+    <string name="screens_here">El puntero está aquí</string>
+    <string name="screens_primary">Principal</string>
+    <string name="screens_unnamed">Pantalla %1$d</string>
+    <string name="screens_size">%1$d × %2$d</string>
     <string name="previous">Anterior</string>
     <string name="play_pause">Reproducir o pausar</string>
     <string name="next">Siguiente</string>
@@ -67,7 +69,6 @@
     <string name="set_buttons">Mostrar botones de clic</string>
     <string name="set_vibrate">Vibrar al tocar</string>
     <string name="set_awake">Mantener la pantalla encendida</string>
-    <string name="set_tv">Pantalla de la TV</string>
     <string name="set_language">Idioma</string>
     <string name="set_gestures">Gestos</string>
     <string name="change_pc">Cambiar de PC</string>
@@ -96,6 +97,8 @@
     <string name="media_fullscreen">Pantalla completa</string>
     <string name="media_subtitles">Subtítulos</string>
     <string name="media_audio">Audio</string>
+    <string name="media_progress">Por dónde va el video</string>
+    <string name="media_progress_of">%1$s de %2$s</string>
     <string name="media_skip">Saltar intro</string>
     <string name="kb_keys">Teclas</string>
     <string name="kb_navigation">Moverse</string>
@@ -123,7 +126,6 @@
     <string name="sound_level">Volumen general</string>
     <string name="sound_outputs">Suena en</string>
     <string name="sound_none">El PC no tiene ninguna salida de sonido conectada.</string>
-    <string name="sound_follow">Llevar el sonido a la TV al pulsar «Ir a la TV»</string>
     <string name="sound_failed">El PC no pudo pasar el sonido a %1$s.</string>
     <string name="unmute">Quitar el silencio</string>
     <string name="percent">%1$d %%</string>
