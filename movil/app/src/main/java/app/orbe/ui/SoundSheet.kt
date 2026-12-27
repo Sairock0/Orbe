@@ -1,6 +1,7 @@
 package app.orbe.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -148,13 +150,17 @@ private fun Level(model: MainViewModel, sound: Sound) {
     }
 }
 
-/** Una opción de un panel, con la elegida resaltada. */
+/** Una opción de un panel, con la elegida resaltada. [onHold]: al mantenerla pulsada; [holdLabel] se lo cuenta al lector de pantalla. */
 @Composable
-internal fun ChoiceRow(name: String, detail: String, on: Boolean, onPick: () -> Unit, picture: @Composable (Color) -> Unit) {
+internal fun ChoiceRow(
+    name: String, detail: String, on: Boolean, onPick: () -> Unit, onHold: (() -> Unit)? = null, holdLabel: String? = null, picture: @Composable (Color) -> Unit,
+) {
     val ink = if (on) Tone.OnAccent else Tone.Ink
+    val press = if (onHold == null) Modifier.selectable(on, role = Role.RadioButton, onClick = onPick)
+    else Modifier.combinedClickable(role = Role.RadioButton, onLongClickLabel = holdLabel, onLongClick = onHold, onClick = onPick).semantics { selected = on }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(14.dp)).background(if (on) Tone.Accent else Tone.Key)
-            .selectable(on, role = Role.RadioButton, onClick = onPick).padding(horizontal = 14.dp, vertical = 8.dp),
+            .then(press).padding(horizontal = 14.dp, vertical = 8.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
         picture(ink)

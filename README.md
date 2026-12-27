@@ -36,7 +36,12 @@ Desde entonces, basta con tocar el icono de Orbe: se conecta solo. El teléfono 
 | Toque con tres dedos | Clic central |
 | Tres dedos arriba / abajo / a los lados | Todas las ventanas / escritorio / cambiar de ventana |
 
-**Pantallas** muestra tus monitores tal como están puestos en la mesa: toca uno y el puntero salta a él, señalado con un anillo.
+**Pantallas** muestra tus monitores tal como están puestos en la mesa: toca uno y el puntero salta a él, señalado con un anillo. Mantén pulsado uno para:
+
+- **Apagarlo o encenderlo.** Las ventanas se quedan donde están. Solo aparece si el monitor lo permite: las teles casi nunca, y en algunos monitores hay que activar **DDC/CI** en su propio menú.
+- **Desactivarlo o activarlo**, como en la configuración de Windows. Sus ventanas pasan a las otras pantallas y ya no se abre nada en él: útil si la tele está apagada. Al activarlo vuelve a su sitio.
+
+**Apagar todas** las deja a oscuras hasta que muevas el puntero. Hace falta Orbe 0.8.0 o posterior en los dos.
 
 ## Pestañas
 
@@ -151,7 +156,12 @@ From then on, just tap the Orbe icon: it connects by itself. The phone and the P
 | Three-finger tap | Middle click |
 | Three fingers up / down / sideways | All windows / desktop / switch window |
 
-**Screens** shows your monitors laid out as they are on your desk: tap one and the pointer jumps to it, highlighted with a ring.
+**Screens** shows your monitors laid out as they are on your desk: tap one and the pointer jumps to it, highlighted with a ring. Press and hold one to:
+
+- **Turn it off or on.** Windows stay where they are. It only appears if the monitor allows it: TVs hardly ever do, and some monitors need **DDC/CI** enabled in their own menu.
+- **Disconnect or reconnect it**, as in Windows settings. Its windows move to the other screens and nothing opens on it anymore: handy when the TV is off. Reconnecting puts it back in its place.
+
+**Turn off all** leaves them dark until you move the pointer. Both sides need Orbe 0.8.0 or later.
 
 ## Tabs
 

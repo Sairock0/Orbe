@@ -348,6 +348,67 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public async Task El_telefono_apaga_enciende_y_desactiva_pantallas()
+    {
+        static string Ids(JsonNode? list) => string.Join(' ', list!.AsArray().Select(d => (string?)d!["id"]));
+        using var phone = Phone();
+        var hello = await phone.PairAsync();
+        Assert.Empty(hello!["disabled"]!.AsArray());
+        Assert.Null(hello["displays"]![2]!["on"]); // Aún no se le ha preguntado al monitor.
+        await Until(() => _server.IsConnected(phone.Id));
+
+        async Task<(JsonObject List, bool Ok)> Order(string action, string id = "", bool lists = true)
+        {
+            await phone.SendAsync(new() { ["t"] = "screen", ["a"] = action, ["d"] = id });
+            var list = lists ? await phone.ReadUntilAsync("displays") : [];
+            var answer = await phone.ReadUntilAsync("screen");
+            Assert.Equal((action, id), ((string?)answer["a"], (string?)answer["d"]));
+            return (list, (bool)answer["ok"]!);
+        }
+
+        var (list, ok) = await Order("look");
+        Assert.True(ok && (bool)list["list"]![2]!["on"]!);
+        Assert.Null(list["list"]![0]!["on"]); // La tele no contesta: el teléfono no ofrece apagarla.
+        (list, _) = await Order("off", "main");
+        Assert.False((bool)list["list"]![2]!["on"]!);
+        Assert.Equal("tv side main", Ids(list["list"])); // Apagada, pero Windows sigue contando con ella.
+        Assert.False((await Order("off", "tv", lists: false)).Ok);
+
+        (list, ok) = await Order("disable", "tv");
+        Assert.True(ok);
+        Assert.Equal(("side main", "tv"), (Ids(list["list"]), Ids(list["disabled"])));
+        Assert.True((bool)list["disabled"]![0]!["tv"]!);
+        await Order("disable", "side");
+        Assert.False((await Order("disable", "main", lists: false)).Ok); // La última no: el PC se quedaría a ciegas.
+
+        using var again = Phone();
+        Assert.Equal("tv side", Ids((await again.PairAsync())!["disabled"]));
+        (list, _) = await Order("enable", "tv");
+        Assert.Equal("side", Ids(list["disabled"]));
+        Assert.False((await Order("explotar", "tv", lists: false)).Ok);
+    }
+
+    [Fact]
+    public async Task Un_monitor_lento_no_hace_esperar_a_los_clics()
+    {
+        using var phone = Phone();
+        await phone.PairAsync();
+        await Until(() => _server.IsConnected(phone.Id));
+        _displays.Gate.Reset();
+        try
+        {
+            await phone.SendAsync(new() { ["t"] = "screen", ["a"] = "look" });
+            await phone.SendAsync(new() { ["t"] = "btn", ["b"] = "l", ["a"] = "click" });
+            await Until(() => _sink.Log.Length == 2);
+        }
+        finally
+        {
+            _displays.Gate.Set();
+        }
+        Assert.True((bool)(await phone.ReadUntilAsync("screen"))["ok"]!);
+    }
+
+    [Fact]
     public async Task Un_fallo_del_sonido_no_corta_al_telefono()
     {
         _sound.Broken = true;

@@ -30,7 +30,7 @@ El primer mensaje del teléfono es uno de estos. Antes de aceptarlo, el PC no ob
 {"t":"auth","v":1,"id":"<teléfono>","secret":"<clave guardada>"}
 ```
 
-El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hello` trae `secret` (solo al emparejar), `pc`, `displays`, `cursor`, `udp` con el identificador de sesión y la clave AES, `files`: 1 si el PC atiende conexiones de archivos (desde 0.7.0) y `wake` (desde 0.3.0): `mac` de la tarjeta de red por la que habla el teléfono y `bcast`, su dirección de difusión, para encender el PC con Wake-on-LAN. El PC guarda únicamente el SHA-256 de `secret`.
+El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hello` trae `secret` (solo al emparejar), `pc`, `displays`, `disabled` (desde 0.8.0), `cursor`, `udp` con el identificador de sesión y la clave AES, `files`: 1 si el PC atiende conexiones de archivos (desde 0.7.0) y `wake` (desde 0.3.0): `mac` de la tarjeta de red por la que habla el teléfono y `bcast`, su dirección de difusión, para encender el PC con Wake-on-LAN. El PC guarda únicamente el SHA-256 de `secret`.
 
 | Del teléfono | Campos |
 |---|---|
@@ -40,6 +40,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `key` | `k`: nombre de la tecla; `m`: modificadores; `a`: `down` o `up` para mantener |
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
+| `screen` | `a`: `on` u `off`, encender o apagar el monitor `d` por su cable (DDC/CI), sin que Windows deje de contar con él; `enable` o `disable`, que Windows lo use o no; o `look`, volver a preguntar a los monitores si están encendidos. El PC manda `displays` si algo salió bien y después contesta siempre con `screen` (desde 0.8.0) |
 | `seek` | `n`: el video, tal como vino en `time`; `v`: posición en milisegundos. Si ya no es ese video o no admite saltos, no hace nada. El PC contesta siempre con `time` (desde 0.6.0) |
 | `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio`, `episodes` (la lista de capítulos, desde 0.7.1) o `skip`. El PC la traduce al atajo del reproductor de delante (desde 0.4.0). Si delante no hay ninguno, va al que tenga un video detrás o en otra pantalla: lo que se puede se le pide a través de Windows, y para lo demás se pone delante su ventana (desde 0.7.1). También `volup`, `voldown` y `mute`: el volumen propio del programa (Spotify, YouTube, Netflix, VLC) en el mezclador de Windows, o el general si no tiene; el teléfono solo las manda si vienen en `can` (desde 0.4.2; Stremio, desde 0.5.1). Con `app`: 1 nunca se toca el general: si delante no hay un reproductor, vale el reproductor o navegador que suene de fondo, y el PC contesta con `volume` (desde 0.5.1) |
 | `sound` | `a`: `output` con `d`, la salida de sonido a la que pasar; `level` con `v`, el volumen general de 0 a 100; o `mute` con `on`, 1 o 0 (desde 0.5.0) |
@@ -51,7 +52,8 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `pong` | `n`; `u`: última secuencia recibida por UDP |
 | `udpok` | Llegó el primer paquete UDP |
 | `cursor` | `d`: monitor donde está el puntero |
-| `displays` | `list`: cambió la configuración de pantallas. De cada una: `id`, `name`, `w`, `h`, `primary`, `tv` y, desde 0.6.0, `x` e `y`, su sitio en el escritorio de Windows |
+| `displays` | `list`: cambió la configuración de pantallas. De cada una: `id`, `name`, `w`, `h`, `primary`, `tv`; desde 0.6.0, `x` e `y`, su sitio en el escritorio de Windows, y desde 0.8.0, `on`: si está encendido, o `null` si el monitor no contesta a esas órdenes o aún no se le preguntó. `disabled` (desde 0.8.0): las enchufadas que Windows no usa, con `id`, `name` y `tv` |
+| `screen` | Respuesta a `screen`: los mismos `a` y `d`, y `ok`. La última pantalla en uso no se puede desactivar (desde 0.8.0) |
 | `time` | Por dónde va el video: `n`, un número que cambia con cada video; `pos` y `dur`, en milisegundos (`dur`: 0 si no se sabe); `playing`; `rate`, la velocidad; y `seek`, si admite saltos. Se manda solo cuando cambia algo que el teléfono no puede calcular contando el tiempo, y también va en el `hello` (desde 0.6.0) |
 | `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` o vacío), `name`, `can`: acciones que entiende, `title` y `artist` si se saben. Es el reproductor de delante o, desde 0.7.1, el que tenga un video detrás o en otra pantalla. También va en el `hello` (desde 0.4.0) |
 | `volume` | Respuesta a `media` con `app`: 1. `name`: programa al que se le cambió el volumen, o `null` si no suena ninguno; `level`, de 0 a 100, y `muted` (desde 0.5.1) |

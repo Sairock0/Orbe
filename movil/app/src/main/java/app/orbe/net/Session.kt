@@ -8,16 +8,27 @@ import java.util.concurrent.LinkedBlockingQueue
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 
-/** Un monitor del PC, en píxeles. [placed]: se sabe dónde está puesto (PC desde 0.6.0). */
+/**
+ * Un monitor del PC, en píxeles. [placed]: se sabe dónde está puesto (PC desde 0.6.0).
+ * [on]: encendido o apagado; null si el monitor no obedece al PC o es anterior a 0.8.0.
+ */
 data class Screen(
     val id: String, val name: String, val primary: Boolean, val tv: Boolean,
-    val x: Int = 0, val y: Int = 0, val width: Int = 0, val height: Int = 0, val placed: Boolean = false,
+    val x: Int = 0, val y: Int = 0, val width: Int = 0, val height: Int = 0, val placed: Boolean = false, val on: Boolean? = null,
 ) {
     companion object {
         fun from(o: JSONObject) = Screen(
             o.getString("id"), o.getString("name"), o.optBoolean("primary"), o.optBoolean("tv"),
             o.optInt("x"), o.optInt("y"), o.optInt("w"), o.optInt("h"), o.has("x") && o.optInt("w") > 0 && o.optInt("h") > 0,
+            if (o.isNull("on")) null else o.getBoolean("on"),
         )
+    }
+}
+
+/** Cómo acabó una orden sobre una pantalla. [action]: "look", "on", "off", "enable" o "disable". */
+data class ScreenReply(val action: String, val id: String, val done: Boolean) {
+    companion object {
+        fun from(o: JSONObject) = ScreenReply(o.optString("a"), o.optString("d"), o.optBoolean("ok"))
     }
 }
 

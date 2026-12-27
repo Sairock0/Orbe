@@ -49,9 +49,35 @@ public sealed class FakeDisplays : IDisplayMap
     public static readonly Display Tv = new("tv", "TCL TV", -5760, 86, -1920, 2246, 2.5, false);
     public static readonly Display Side = new("side", "MONITOR2", -1920, 90, 0, 1170, 1, false);
     public static readonly Display Main = new("main", "MONITOR1", 0, 0, 2560, 1440, 1.25, true);
-    public IReadOnlyList<Display> All { get; } = [Tv, Side, Main];
+    public IReadOnlyList<Display> All { get; private set; } = [Tv, Side, Main];
+    public IReadOnlyList<DisabledDisplay> Disabled { get; private set; } = [];
     public event Action? Changed;
     public void RaiseChanged() => Changed?.Invoke();
+
+    /// <summary>Mientras esté cerrada, las órdenes de pantalla se quedan esperando, como un monitor lento.</summary>
+    public readonly ManualResetEventSlim Gate = new(true);
+
+    // Como en la mesa de verdad: solo el principal obedece por el cable.
+    public bool Look() => Change(() => All = [.. All.Select(d => d.Id == "main" ? d with { On = d.On ?? true } : d)]);
+    public bool Power(string id, bool on) => id == "main" && Change(() => All = [.. All.Select(d => d.Id == id ? d with { On = on } : d)]);
+    public bool Enable(string id, bool on)
+    {
+        if (on ? Disabled.All(d => d.Id != id) : All.Count < 2 || All.All(d => d.Id != id)) return false;
+        return Change(() =>
+        {
+            var display = new[] { Tv, Side, Main }.First(d => d.Id == id);
+            All = on ? [.. All, display] : [.. All.Where(d => d.Id != id)];
+            Disabled = on ? [.. Disabled.Where(d => d.Id != id)] : [.. Disabled, new(id, display.Name)];
+        });
+    }
+
+    private bool Change(Action what)
+    {
+        Gate.Wait();
+        what();
+        Changed?.Invoke();
+        return true;
+    }
 }
 
 /// <summary>Un reproductor fijo delante, sin mirar el PC de verdad.</summary>

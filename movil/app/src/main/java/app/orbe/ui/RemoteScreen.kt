@@ -87,7 +87,7 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
 @Composable
 private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: Boolean, tabs: @Composable RowScope.() -> Unit) {
     val screens by model.client.screens.collectAsStateWithLifecycle()
-    val cursor by model.client.cursor.collectAsStateWithLifecycle()
+    val disabled by model.client.disabled.collectAsStateWithLifecycle()
     val sound by model.client.sound.collectAsStateWithLifecycle()
     var choosing by remember { mutableStateOf(false) }
     var power by remember { mutableStateOf(false) }
@@ -103,7 +103,7 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: B
         }
         // Un teléfono pequeño en horizontal no tiene sitio para el nombre y las pestañas a la vez.
         val screensName = stringResource(R.string.screens)
-        if (screens.size > 1) Key({ choosing = true }, icon = R.drawable.ic_screens, label = if (tight) null else screensName, description = screensName, iconSize = 22.dp)
+        if (screens.size + disabled.orEmpty().size > 1) Key({ choosing = true }, icon = R.drawable.ic_screens, label = if (tight) null else screensName, description = screensName, iconSize = 22.dp)
         if (sound != null) Key({ hearing = true }, icon = R.drawable.ic_speaker, description = stringResource(R.string.sound_title), iconSize = 22.dp)
         Key({ power = true }, icon = R.drawable.ic_power, description = stringResource(R.string.power), iconSize = 22.dp)
         tabs()
@@ -113,10 +113,7 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: B
         power = false
         model.client.power(it)
     }
-    if (choosing) ScreenSheet(screens, cursor, onDismiss = { choosing = false }) {
-        choosing = false
-        model.client.jump(it.id)
-    }
+    if (choosing) ScreenSheet(model, screens, disabled) { choosing = false }
 }
 
 /** Bloquear, suspender, apagar… Lo que cierra programas pide confirmación. */

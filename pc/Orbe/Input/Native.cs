@@ -99,8 +99,22 @@ internal static class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct PathInfo { public PathSource source; public PathTarget target; public uint flags; }
 
-    [StructLayout(LayoutKind.Sequential, Size = 64)]
-    public struct ModeInfo { public uint infoType; }
+    /// <summary>Resolución y sitio de una pantalla (tipo 1) o su señal (tipo 2). Los "raw" están para devolverlo a Windows tal como vino.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 64)]
+    public struct ModeInfo
+    {
+        [FieldOffset(0)] public uint infoType;
+        [FieldOffset(4)] public uint id;
+        [FieldOffset(8)] public LUID adapterId;
+        [FieldOffset(16)] public ulong raw0;
+        [FieldOffset(24)] public ulong raw1;
+        [FieldOffset(32)] public ulong raw2;
+        [FieldOffset(40)] public ulong raw3;
+        [FieldOffset(48)] public ulong raw4;
+        [FieldOffset(56)] public ulong raw5;
+        [FieldOffset(28)] public int x;
+        [FieldOffset(32)] public int y;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct DeviceInfoHeader { public uint type, size; public LUID adapterId; public uint id; }
@@ -128,4 +142,17 @@ internal static class Native
     public static extern int QueryDisplayConfig(uint flags, ref uint paths, [Out] PathInfo[] pathArray, ref uint modes, [Out] ModeInfo[] modeArray, nint topology);
     [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref SourceDeviceName info);
     [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref TargetDeviceName info);
+    [DllImport("user32.dll")]
+    public static extern int SetDisplayConfig(uint paths, [In] PathInfo[] pathArray, uint modes, [In] ModeInfo[]? modeArray, uint flags);
+
+    // --- Hablar con el propio monitor por el cable (DDC/CI) ---
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 1)]
+    public struct PhysicalMonitor { public nint handle; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string description; }
+
+    [DllImport("dxva2.dll")] public static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(nint monitor, out uint count);
+    [DllImport("dxva2.dll")] public static extern bool GetPhysicalMonitorsFromHMONITOR(nint monitor, uint count, [Out] PhysicalMonitor[] list);
+    [DllImport("dxva2.dll")] public static extern bool DestroyPhysicalMonitor(nint handle);
+    [DllImport("dxva2.dll")] public static extern bool GetVCPFeatureAndVCPFeatureReply(nint handle, byte code, out int type, out uint current, out uint maximum);
+    [DllImport("dxva2.dll")] public static extern bool SetVCPFeature(nint handle, byte code, uint value);
 }

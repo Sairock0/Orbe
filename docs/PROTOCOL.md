@@ -30,7 +30,7 @@ The phone's first message is one of these. Until it is accepted, the PC obeys no
 {"t":"auth","v":1,"id":"<phone>","secret":"<stored key>"}
 ```
 
-The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `hello` carries `secret` (only when pairing), `pc`, `displays`, `cursor`, `udp` with the session identifier and the AES key, `files`: 1 if the PC serves file connections (since 0.7.0), and `wake` (since 0.3.0): `mac` of the network card the phone talks to and `bcast`, its broadcast address, to turn the PC on with Wake-on-LAN. The PC stores only the SHA-256 of `secret`.
+The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `hello` carries `secret` (only when pairing), `pc`, `displays`, `disabled` (since 0.8.0), `cursor`, `udp` with the session identifier and the AES key, `files`: 1 if the PC serves file connections (since 0.7.0), and `wake` (since 0.3.0): `mac` of the network card the phone talks to and `bcast`, its broadcast address, to turn the PC on with Wake-on-LAN. The PC stores only the SHA-256 of `secret`.
 
 | From the phone | Fields |
 |---|---|
@@ -40,6 +40,7 @@ The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `h
 | `key` | `k`: key name; `m`: modifiers; `a`: `down` or `up` to hold |
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
+| `screen` | `a`: `on` or `off`, turn monitor `d` on or off through its cable (DDC/CI), while Windows keeps counting on it; `enable` or `disable`, whether Windows uses it; or `look`, ask the monitors again if they are on. The PC sends `displays` if it worked and then always replies with `screen` (since 0.8.0) |
 | `seek` | `n`: the video, exactly as received in `time`; `v`: position in milliseconds. If it is no longer that video or it does not support seeking, nothing happens. The PC always answers with `time` (since 0.6.0) |
 | `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio`, `episodes` (the episode list, since 0.7.1) or `skip`. The PC translates it into the shortcut of the player in front (since 0.4.0). If there is none in front, it goes to the one with a video behind or on another screen: whatever Windows allows is asked through it, and for the rest its window is brought to the front (since 0.7.1). Also `volup`, `voldown` and `mute`: the program's own volume (Spotify, YouTube, Netflix, VLC) in the Windows volume mixer, or the master volume if it has none; the phone only sends them if they are listed in `can` (since 0.4.2; Stremio, since 0.5.1). With `app`: 1 the master volume is never touched: if there is no player in front, the player or browser playing in the background is used, and the PC replies with `volume` (since 0.5.1) |
 | `sound` | `a`: `output` with `d`, the sound output to switch to; `level` with `v`, the master volume from 0 to 100; or `mute` with `on`, 1 or 0 (since 0.5.0) |
@@ -51,7 +52,8 @@ The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `h
 | `pong` | `n`; `u`: last sequence received over UDP |
 | `udpok` | The first UDP packet arrived |
 | `cursor` | `d`: monitor the pointer is on |
-| `displays` | `list`: the display configuration changed. For each one: `id`, `name`, `w`, `h`, `primary`, `tv` and, since 0.6.0, `x` and `y`, its place on the Windows desktop |
+| `displays` | `list`: the display configuration changed. For each one: `id`, `name`, `w`, `h`, `primary`, `tv`; since 0.6.0, `x` and `y`, its place on the Windows desktop, and since 0.8.0, `on`: whether it is on, or `null` if the monitor does not answer those commands or has not been asked yet. `disabled` (since 0.8.0): the ones plugged in that Windows is not using, with `id`, `name` and `tv` |
+| `screen` | Reply to `screen`: the same `a` and `d`, and `ok`. The last screen in use cannot be disabled (since 0.8.0) |
 | `time` | How far the video is: `n`, a number that changes with each video; `pos` and `dur`, in milliseconds (`dur`: 0 if unknown); `playing`; `rate`, the speed; and `seek`, whether it supports seeking. It is sent only when something changes that the phone cannot work out by counting time, and it is also in the `hello` (since 0.6.0) |
 | `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` or empty), `name`, `can`: actions it understands, `title` and `artist` when known. It is the player in front or, since 0.7.1, the one with a video behind or on another screen. Also sent in `hello` (since 0.4.0) |
 | `volume` | Reply to `media` with `app`: 1. `name`: program whose volume changed, or `null` if none is playing; `level`, from 0 to 100, and `muted` (since 0.5.1) |

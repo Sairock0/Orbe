@@ -21,7 +21,7 @@ internal sealed class Background
 {
     private readonly StartupOptions _options;
     private readonly AppConfig _config;
-    private readonly DisplayMap _displays = new();
+    private readonly IDisplayMap _displays;
     private readonly TrayIcon _tray;
     private OrbeServer? _server;
     private WindowProcess? _window;
@@ -65,7 +65,12 @@ internal sealed class Background
         _tray = new TrayIcon(Texts.Tooltip(0));
         _tray.Opened += ShowWindow;
         _tray.ExitRequested += _tray.Quit;
-        _tray.DisplaysChanged += _displays.Refresh;
+        var displays = new DisplayMap();
+        _displays = displays;
+#if DEBUG
+        if (options.Simulate) _displays = new LogDisplays(Path.Combine(options.DataDirectory, "entrada.log"), displays);
+#endif
+        _tray.DisplaysChanged += displays.Refresh;
     }
 
     private void Start()

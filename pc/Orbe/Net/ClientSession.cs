@@ -135,6 +135,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             ["pc"] = new JsonObject { ["id"] = server.Config.PcId, ["name"] = AppConfig.PcName },
             ["udp"] = new JsonObject { ["sid"] = Id.ToString("x16"), ["key"] = AppConfig.Encode(_key) },
             ["displays"] = server.DisplaysJson(),
+            ["disabled"] = server.DisabledJson(),
             ["cursor"] = server.Input.CurrentDisplay?.Id,
             ["media"] = media.ToJson(),
             ["time"] = MediaTime.ToJson(media.Time),
@@ -219,6 +220,9 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 break;
             case "power":
                 if (m.Text("a") is { } action && Power.Actions.Contains(action)) server.Input.Power(action);
+                break;
+            case "screen":
+                server.OrderScreen(this, m.Text("a") ?? "", m.Text("d") ?? "");
                 break;
             case "jump":
                 var id = m.Text("d");

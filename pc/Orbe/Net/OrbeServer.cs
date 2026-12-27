@@ -208,12 +208,40 @@ public sealed class OrbeServer : IDisposable
 
     internal JsonArray DisplaysJson() => [.. Displays.All.Select(d => (JsonNode)new JsonObject
     {
-        ["id"] = d.Id, ["name"] = d.Name, ["x"] = d.Left, ["y"] = d.Top, ["w"] = d.Right - d.Left, ["h"] = d.Bottom - d.Top, ["primary"] = d.Primary, ["tv"] = d.LooksLikeTv
+        ["id"] = d.Id, ["name"] = d.Name, ["x"] = d.Left, ["y"] = d.Top, ["w"] = d.Right - d.Left, ["h"] = d.Bottom - d.Top, ["primary"] = d.Primary, ["tv"] = d.LooksLikeTv,
+        ["on"] = d.On
     })];
+
+    /// <summary>Van en otra lista: un teléfono con una versión anterior creería que puede llevar el puntero a ellas.</summary>
+    internal JsonArray DisabledJson() => [.. Displays.Disabled.Select(d => (JsonNode)new JsonObject { ["id"] = d.Id, ["name"] = d.Name, ["tv"] = Display.IsTvName(d.Name) })];
+
+    /// <summary>
+    /// Cambiar las pantallas tarda un par de segundos y preguntar a un monitor, décimas: nunca en el hilo que atiende los clics.
+    /// Antes de la respuesta salen las listas nuevas, por <see cref="IDisplayMap.Changed"/>.
+    /// </summary>
+    internal void OrderScreen(ClientSession from, string action, string id) => Task.Run(() =>
+    {
+        var done = false;
+        try
+        {
+            done = action switch
+            {
+                "look" => Displays.Look(),
+                "on" or "off" => Displays.Power(id, action == "on"),
+                "enable" or "disable" => Displays.Enable(id, action == "enable"),
+                _ => false
+            };
+        }
+        catch (Exception e)
+        {
+            Log.Error("pantallas", e);
+        }
+        from.Send(new JsonObject { ["t"] = "screen", ["a"] = action, ["d"] = id, ["ok"] = done });
+    });
 
     private void SendDisplays()
     {
-        var message = new JsonObject { ["t"] = "displays", ["list"] = DisplaysJson() };
+        var message = new JsonObject { ["t"] = "displays", ["list"] = DisplaysJson(), ["disabled"] = DisabledJson() };
         foreach (var s in _sessions.Values) s.Send(message);
     }
 

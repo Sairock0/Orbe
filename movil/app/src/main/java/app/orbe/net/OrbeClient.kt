@@ -51,6 +51,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
 
     private val _link = MutableStateFlow<Link>(Link.Idle)
     private val _screens = MutableStateFlow<List<Screen>>(emptyList())
+    private val _disabled = MutableStateFlow<List<Screen>?>(null)
     private val _cursor = MutableStateFlow<String?>(null)
     private val _latency = MutableStateFlow<Int?>(null)
     private val _media = MutableStateFlow<Media?>(null)
@@ -58,8 +59,11 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private val _progress = MutableStateFlow<Progress?>(null)
     private val _files = MutableStateFlow(false)
     private val _programVolume = MutableSharedFlow<ProgramVolume>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val _screenReply = MutableSharedFlow<ScreenReply>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val link: StateFlow<Link> = _link.asStateFlow()
     val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
+    /** Pantallas enchufadas que Windows no usa. Null si el PC es anterior a 0.8.0: no sabe apagarlas ni desactivarlas. */
+    val disabled: StateFlow<List<Screen>?> = _disabled.asStateFlow()
     /** Monitor donde está ahora el puntero. */
     val cursor: StateFlow<String?> = _cursor.asStateFlow()
     val latency: StateFlow<Int?> = _latency.asStateFlow()
@@ -73,6 +77,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
     val files: StateFlow<Boolean> = _files.asStateFlow()
     /** Lo que contesta el PC a cada cambio de volumen de un programa. */
     val programVolume: SharedFlow<ProgramVolume> = _programVolume.asSharedFlow()
+    /** Lo que contesta el PC a cada orden sobre una pantalla. Las listas nuevas llegan antes. */
+    val screenReply: SharedFlow<ScreenReply> = _screenReply.asSharedFlow()
 
     private var attempt: Attempt? = null
     @Volatile private var session: Session? = null
@@ -131,6 +137,11 @@ class OrbeClient(context: Context, private val store: PcStore) {
     fun text(text: String, modifiers: Set<String> = emptySet()) =
         text.chunked(1000).forEach { part -> send("text") { put("text", part).put("m", JSONArray(modifiers.toList())) } }
     fun jump(screen: String) = send("jump") { put("d", screen) }
+
+    /** Pide al PC que pregunte a cada monitor si está encendido. */
+    fun lookAtScreens() = send("screen") { put("a", "look") }
+    /** [action]: "on" y "off" encienden y apagan el monitor; "enable" y "disable", que Windows lo use o no. */
+    fun screen(id: String, action: String) = send("screen") { put("a", action).put("d", id) }
 
     /** El PC traduce la acción a los atajos del reproductor. Con un PC antiguo, teclas multimedia y flechas. */
     fun media(action: String) {
@@ -288,6 +299,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
             store.save(pc)
             store.lastPc = pc.id
             _screens.value = readScreens(m.getJSONArray("displays"))
+            _disabled.value = m.optJSONArray("disabled")?.let(::readScreens)
             _cursor.value = if (m.isNull("cursor")) null else m.getString("cursor")
             _media.value = m.optJSONObject("media")?.let(::readMedia)
             _sound.value = m.optJSONObject("sound")?.let(Sound::from)
@@ -297,7 +309,11 @@ class OrbeClient(context: Context, private val store: PcStore) {
 
         private fun onMessage(m: JSONObject) {
             when (m.optString("t")) {
-                "displays" -> _screens.value = readScreens(m.getJSONArray("list"))
+                "displays" -> {
+                    _screens.value = readScreens(m.getJSONArray("list"))
+                    _disabled.value = m.optJSONArray("disabled")?.let(::readScreens)
+                }
+                "screen" -> _screenReply.tryEmit(ScreenReply.from(m))
                 "cursor" -> _cursor.value = m.optString("d")
                 "media" -> _media.value = readMedia(m)
                 "sound" -> _sound.value = Sound.from(m)
