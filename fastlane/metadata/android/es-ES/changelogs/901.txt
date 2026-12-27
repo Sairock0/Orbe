@@ -1,0 +1,4 @@
+* Escribe la contraseña de Windows desde el teléfono, sin guardarla.
+* Aviso cuando hay una versión nueva.
+* Más seguridad: las claves ya no se copian al cambiar de teléfono y los archivos recibidos no pueden salir de su carpeta.
+* Licencias a la vista en Ajustes.

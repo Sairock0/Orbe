@@ -2,6 +2,7 @@ package app.orbe
 
 import app.orbe.files.Folder
 import app.orbe.files.Order
+import app.orbe.files.safeName
 import app.orbe.net.FileError
 import app.orbe.net.FileLink
 import app.orbe.net.Listing
@@ -87,6 +88,16 @@ class FilesTest {
         val pc = Pc(json("""{"t":"error","why":"full"}"""))
         assertEquals("full", assertThrows(FileError::class.java) { pc.link.put("", "x", 1, 0, ByteArrayInputStream(ByteArray(1))) {} }.why)
         assertEquals(1, pc.frames().size)
+    }
+
+    @Test fun `un nombre con trampa no sale de la carpeta`() {
+        assertEquals("foto 1.jpg", safeName("foto 1.jpg"))
+        assertEquals(".._.._fuera.txt", safeName("../../fuera.txt"))
+        assertEquals("C:_Windows_a.txt", safeName("C:\\Windows\\a.txt"))
+        assertEquals("archivo", safeName(".."))
+        assertEquals("foto_gpj.apk", safeName("foto\u202Egpj.apk"))
+        assertEquals("archivo", safeName(" "))
+        assertEquals(200, safeName("a".repeat(900)).length)
     }
 
     private fun items(vararg names: String) = names.mapIndexed { i, name -> PcItem(name.removeSuffix("/"), name.endsWith("/"), i * 10L, i.toLong()) }

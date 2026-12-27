@@ -26,6 +26,19 @@ public static class Power
         }
     }
 
+    /// <summary>El PC despertó por la red o por una alarma y aún nadie ha tocado el teclado ni el ratón.</summary>
+    public static bool WokeAlone => IsSystemResumeAutomatic();
+
+    /// <summary>
+    /// Enciende la pantalla y retrasa el sueño. Windows no lo hace cuando el PC despierta por la red: deja la pantalla
+    /// apagada y a los dos minutos vuelve a dormirse, salvo que un programa avise de que hay alguien.
+    /// </summary>
+    public static void Awaken()
+    {
+        SetThreadExecutionState(0x1 | 0x2); // ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED, solo esta vez: sin nadie conectado, que se duerma.
+        Input.Native.ClaimInput();
+    }
+
     private static bool FastStartup =>
         Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0) is 1;
 
@@ -44,6 +57,8 @@ public static class Power
         }
     }
 
+    [DllImport("kernel32.dll")] private static extern bool IsSystemResumeAutomatic();
+    [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint flags);
     [DllImport("user32.dll")] private static extern bool LockWorkStation();
     [DllImport("user32.dll")] private static extern bool PostMessage(nint hwnd, uint msg, nint wParam, nint lParam);
     [DllImport("powrprof.dll")] private static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);

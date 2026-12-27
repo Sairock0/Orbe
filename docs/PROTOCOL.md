@@ -30,7 +30,7 @@ The phone's first message is one of these. Until it is accepted, the PC obeys no
 {"t":"auth","v":1,"id":"<phone>","secret":"<stored key>"}
 ```
 
-The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `hello` carries `secret` (only when pairing), `pc`, `displays`, `disabled` (since 0.8.0), `cursor`, `udp` with the session identifier and the AES key, `files`: 1 if the PC serves file connections (since 0.7.0), and `wake` (since 0.3.0): `mac` of the network card the phone talks to and `bcast`, its broadcast address, to turn the PC on with Wake-on-LAN. The PC stores only the SHA-256 of `secret`.
+The PC replies `hello` or `{"t":"denied","why":"token|unknown|version|locked"}`. The `hello` carries `secret` (only when pairing), `pc` (with `version` since 0.9.0), `lock` and `latest` (since 0.9.0, see [Password screen](#password-screen-since-090)), `displays`, `disabled` (since 0.8.0), `cursor`, `udp` with the session identifier and the AES key, `files`: 1 if the PC serves file connections (since 0.7.0), and `wake` (since 0.3.0): `mac` of the network card the phone talks to and `bcast`, its broadcast address, to turn the PC on with Wake-on-LAN. The PC stores only the SHA-256 of `secret`.
 
 | From the phone | Fields |
 |---|---|
@@ -45,6 +45,7 @@ The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `h
 | `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio`, `episodes` (the episode list, since 0.7.1) or `skip`. The PC translates it into the shortcut of the player in front (since 0.4.0). If there is none in front, it goes to the one with a video behind or on another screen: whatever Windows allows is asked through it, and for the rest its window is brought to the front (since 0.7.1). Also `volup`, `voldown` and `mute`: the program's own volume (Spotify, YouTube, Netflix, VLC) in the Windows volume mixer, or the master volume if it has none; the phone only sends them if they are listed in `can` (since 0.4.2; Stremio, since 0.5.1). With `app`: 1 the master volume is never touched: if there is no player in front, the player or browser playing in the background is used, and the PC replies with `volume` (since 0.5.1) |
 | `sound` | `a`: `output` with `d`, the sound output to switch to; `level` with `v`, the master volume from 0 to 100; or `mute` with `on`, 1 or 0 (since 0.5.0) |
 | `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` or `signout` (since 0.3.0) |
+| `signin` | `text`: the Windows password or PIN. The PC types it, presses Enter and replies with `signin` (since 0.9.0) |
 | `ping` | `n` |
 
 | From the PC | Fields |
@@ -58,8 +59,21 @@ The PC replies `hello` or `{"t":"denied","why":"token|unknown|version"}`. The `h
 | `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` or empty), `name`, `can`: actions it understands, `title` and `artist` when known. It is the player in front or, since 0.7.1, the one with a video behind or on another screen. Also sent in `hello` (since 0.4.0) |
 | `volume` | Reply to `media` with `app`: 1. `name`: program whose volume changed, or `null` if none is playing; `level`, from 0 to 100, and `muted` (since 0.5.1) |
 | `sound` | `outputs`: connected outputs, with `id`, `name`, `device` (the hardware) and `kind` (`screen`, `headphones`, `speakers` or `digital`); `now`: the one in use; `level` and `muted`. Sent when something changes and also in `hello`, where it is `null` if Windows does not answer (since 0.5.0) |
+| `lock` | `on`: the PC is asking for the Windows password; `type`: it can be typed from the phone (since 0.9.0) |
+| `signin` | `why`: `null` if Windows let you in; otherwise `wrong` (still locked), `field` (the password box was not found), `open` (no longer needed) or `busy` (another one is still being typed) (since 0.9.0) |
+| `latest` | `v`: the latest published version of Orbe, if newer than the PC's. The phone never asks the Internet (since 0.9.0) |
 
 If the PC receives nothing for 12 seconds, it closes the session and releases anything that was held down.
+
+## Password screen (since 0.9.0)
+
+A normal program cannot touch the password screen, and Orbe does not open until someone signs in. If it is turned on in the PC window, a Windows service opens another Orbe on that screen while the password is being asked for. It uses **the same port and the same identity**: locking or unlocking drops the connection and the phone reconnects as usual.
+
+There, `lock` arrives as `{"on":true,"type":true}` and only `btn`, `ptr`, `key`, `text`, `jump`, `ping`, `signin`, `screen` (`look`, `on` and `off`) and `power` (`screen`, `sleep`, `restart` and `shutdown`) are obeyed. Pairing and file connections are refused with `locked`; a copy already in progress carries on.
+
+The password is only typed if Windows is still asking for it, if its screen is the one being shown and if the cursor is not in a box that is not a password box. It is neither stored nor logged. With the PC unlocked, `signin` types nothing.
+
+To recognize phones before anyone signs in, the service reads `inicio.bin`, in Orbe's data folder: the PC's identity and the SHA-256 of each `secret`, encrypted with DPAPI for that PC. It only exists while this option is on.
 
 ## Files (TCP over TLS, since 0.7.0)
 

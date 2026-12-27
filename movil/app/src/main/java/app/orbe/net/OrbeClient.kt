@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.SystemClock
+import app.orbe.BuildConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,9 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private val _files = MutableStateFlow(false)
     private val _programVolume = MutableSharedFlow<ProgramVolume>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val _screenReply = MutableSharedFlow<ScreenReply>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val _lock = MutableStateFlow<PcLock?>(null)
+    private val _latest = MutableStateFlow<String?>(null)
+    private val _signInReply = MutableSharedFlow<String>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val link: StateFlow<Link> = _link.asStateFlow()
     val screens: StateFlow<List<Screen>> = _screens.asStateFlow()
     /** Pantallas enchufadas que Windows no usa. Null si el PC es anterior a 0.8.0: no sabe apagarlas ni desactivarlas. */
@@ -79,6 +83,13 @@ class OrbeClient(context: Context, private val store: PcStore) {
     val programVolume: SharedFlow<ProgramVolume> = _programVolume.asSharedFlow()
     /** Lo que contesta el PC a cada orden sobre una pantalla. Las listas nuevas llegan antes. */
     val screenReply: SharedFlow<ScreenReply> = _screenReply.asSharedFlow()
+
+    /** Si el PC está pidiendo la contraseña. Null si es anterior a 0.9.0 y no lo dice. */
+    val lock: StateFlow<PcLock?> = _lock.asStateFlow()
+    /** Hay una versión de Orbe más nueva que esta app. Lo cuenta el PC: el teléfono no pregunta a Internet. */
+    val latest: StateFlow<String?> = _latest.asStateFlow()
+    /** Por qué no se pudo entrar con la contraseña enviada: "wrong", "field", "open" o "busy". Vacío: Windows la aceptó. */
+    val signInReply: SharedFlow<String> = _signInReply.asSharedFlow()
 
     private var attempt: Attempt? = null
     @Volatile private var session: Session? = null
@@ -138,6 +149,9 @@ class OrbeClient(context: Context, private val store: PcStore) {
         text.chunked(1000).forEach { part -> send("text") { put("text", part).put("m", JSONArray(modifiers.toList())) } }
     fun jump(screen: String) = send("jump") { put("d", screen) }
 
+    /** Escribe la contraseña de Windows en el PC. No se guarda aquí ni allí. */
+    fun signIn(password: String) = send("signin") { put("text", password) }
+
     /** Pide al PC que pregunte a cada monitor si está encendido. */
     fun lookAtScreens() = send("screen") { put("a", "look") }
     /** [action]: "on" y "off" encienden y apagan el monitor; "enable" y "disable", que Windows lo use o no. */
@@ -188,6 +202,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private inner class Attempt(private var pc: Pc, private var token: String?, private val waking: Boolean, private val again: Boolean) {
         private val open = HashSet<Closeable>()
         private var stopped = false
+        private var pcVersion = ""
         private val job: Job = scope.launch { keepConnected() }
 
         fun stop() {
@@ -231,7 +246,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
                     runCatching { wifiLock?.acquire() }
                     s.run(::onMessage) { _latency.value = it }
                 } catch (e: Denied) {
-                    return publish(Link.Failed(pc.name, when (e.why) { "token" -> Failure.Token; "version" -> Failure.Version; else -> Failure.Removed }))
+                    return publish(Link.Failed(pc.name, when (e.why) { "token", "locked" -> Failure.Token; "version" -> Failure.Version; else -> Failure.Removed }))
                 } catch (_: IdentityMismatch) {
                     return publish(Link.Failed(pc.name, Failure.Identity))
                 } catch (_: IOException) {
@@ -305,6 +320,9 @@ class OrbeClient(context: Context, private val store: PcStore) {
             _sound.value = m.optJSONObject("sound")?.let(Sound::from)
             _progress.value = m.optJSONObject("time")?.let(::readProgress)
             _files.value = m.optInt("files") >= 1
+            _lock.value = m.optJSONObject("lock")?.let(PcLock::from)
+            pcVersion = m.getJSONObject("pc").optString("version")
+            _latest.value = newerVersion(BuildConfig.VERSION_NAME, pcVersion, m.optString("latest"))
         }
 
         private fun onMessage(m: JSONObject) {
@@ -318,6 +336,9 @@ class OrbeClient(context: Context, private val store: PcStore) {
                 "media" -> _media.value = readMedia(m)
                 "sound" -> _sound.value = Sound.from(m)
                 "time" -> _progress.value = readProgress(m)
+                "lock" -> _lock.value = PcLock.from(m)
+                "latest" -> _latest.value = newerVersion(BuildConfig.VERSION_NAME, pcVersion, m.optString("v"))
+                "signin" -> _signInReply.tryEmit(if (m.isNull("why")) "" else m.optString("why"))
                 "volume" -> _programVolume.tryEmit(ProgramVolume.from(m))
             }
         }

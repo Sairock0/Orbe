@@ -37,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -58,20 +61,26 @@ private enum class Tab { Control, Media, Keyboard, Files, Settings }
 @Composable
 fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
     var tab by rememberSaveable { mutableStateOf(Tab.Control) }
-    BackHandler(tab != Tab.Control) { tab = Tab.Control }
+    val lock by model.client.lock.collectAsStateWithLifecycle()
+    val latest by model.client.latest.collectAsStateWithLifecycle()
+    val signIn = lock?.let { it.on && it.canType } == true
+    BackHandler(tab != Tab.Control && !signIn) { tab = Tab.Control }
 
     // Solo la pestaña de teclado deja sitio al teclado de Android: en versiones antiguas el sistema no avisa al cerrarlo.
     val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(if (tab == Tab.Keyboard) edges.union(WindowInsets.ime) else edges)) {
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(if (tab == Tab.Keyboard || signIn) edges.union(WindowInsets.ime) else edges)) {
         val wide = maxWidth > maxHeight && maxWidth >= 480.dp || maxWidth >= 600.dp
         val tight = wide && maxWidth < 720.dp
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TopBar(model, pc, reconnecting, tight) {
-                if (tight) Row { Tabs(tab, Modifier, PaddingValues(10.dp)) { tab = it } }
-                else if (wide) Tabs(tab, Modifier) { tab = it }
+            TopBar(model, pc, reconnecting, tight, locked = lock?.on == true, signIn) {
+                if (signIn) Unit // Mientras Windows pide la contraseña no hay programas que manejar.
+                else if (tight) Row { Tabs(tab, latest != null, Modifier, PaddingValues(10.dp)) { tab = it } }
+                else if (wide) Tabs(tab, latest != null, Modifier) { tab = it }
             }
+            if (lock?.on == true && !signIn) LockedNotice()
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
+                if (signIn) SignInPanel(model, wide)
+                else when (tab) {
                     Tab.Control -> NavigationTab(model, wide)
                     Tab.Media -> MediaTab(model, wide)
                     Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize(), wide)
@@ -79,13 +88,13 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
                     Tab.Settings -> SettingsTab(model)
                 }
             }
-            if (!wide) Row(Modifier.fillMaxWidth()) { Tabs(tab, Modifier.weight(1f)) { tab = it } }
+            if (!wide && !signIn) Row(Modifier.fillMaxWidth()) { Tabs(tab, latest != null, Modifier.weight(1f)) { tab = it } }
         }
     }
 }
 
 @Composable
-private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: Boolean, tabs: @Composable RowScope.() -> Unit) {
+private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: Boolean, locked: Boolean, signIn: Boolean, tabs: @Composable RowScope.() -> Unit) {
     val screens by model.client.screens.collectAsStateWithLifecycle()
     val disabled by model.client.disabled.collectAsStateWithLifecycle()
     val sound by model.client.sound.collectAsStateWithLifecycle()
@@ -97,7 +106,7 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: B
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(pc.name, color = Tone.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                stringResource(if (reconnecting) R.string.reconnecting else R.string.connected),
+                stringResource(if (reconnecting) R.string.reconnecting else if (locked) R.string.locked else R.string.connected),
                 color = if (reconnecting) Tone.Warn else Tone.Soft, autoSize = TextAutoSize.StepBased(9.sp, 13.sp, 0.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -109,7 +118,7 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: B
         tabs()
     }
     sound?.let { if (hearing) SoundSheet(model, it, screens) { hearing = false } }
-    if (power) PowerMenu(pc.name, onDismiss = { power = false }) {
+    if (power) PowerMenu(pc.name, signIn, onDismiss = { power = false }) {
         power = false
         model.client.power(it)
     }
@@ -118,7 +127,7 @@ private fun TopBar(model: MainViewModel, pc: Pc, reconnecting: Boolean, tight: B
 
 /** Bloquear, suspender, apagar… Lo que cierra programas pide confirmación. */
 @Composable
-private fun PowerMenu(name: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+private fun PowerMenu(name: String, signIn: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     var asking by remember { mutableStateOf<String?>(null) }
     val question = when (asking) {
         "restart" -> R.string.power_question_restart
@@ -144,7 +153,7 @@ private fun PowerMenu(name: String, onDismiss: () -> Unit, onPick: (String) -> U
                     Triple("restart", R.drawable.ic_restart, R.string.power_restart),
                     Triple("shutdown", R.drawable.ic_power, R.string.power_shutdown),
                     Triple("signout", R.drawable.ic_signout, R.string.power_signout),
-                ).forEach { (action, icon, label) ->
+                ).filter { !signIn || it.first != "lock" && it.first != "signout" }.forEach { (action, icon, label) ->
                     Key(
                         { if (action in setOf("restart", "shutdown", "signout")) asking = action else onPick(action) },
                         Modifier.fillMaxWidth(), icon = icon, label = stringResource(label), color = Tone.KeyOn, iconSize = 22.dp,
@@ -157,7 +166,7 @@ private fun PowerMenu(name: String, onDismiss: () -> Unit, onPick: (String) -> U
 }
 
 @Composable
-private fun Tabs(current: Tab, each: Modifier, padding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp), onSelect: (Tab) -> Unit) = listOf(
+private fun Tabs(current: Tab, news: Boolean, each: Modifier, padding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp), onSelect: (Tab) -> Unit) = listOf(
     Triple(Tab.Control, R.drawable.ic_pad, R.string.tab_control),
     Triple(Tab.Media, R.drawable.ic_media, R.string.tab_media),
     Triple(Tab.Keyboard, R.drawable.ic_keyboard, R.string.tab_keyboard),
@@ -165,9 +174,15 @@ private fun Tabs(current: Tab, each: Modifier, padding: PaddingValues = PaddingV
     Triple(Tab.Settings, R.drawable.ic_settings, R.string.tab_settings),
 ).forEach { (tab, icon, name) ->
     Key(
-        { onSelect(tab) }, each, icon = icon, description = stringResource(name),
+        { onSelect(tab) }, if (news && tab == Tab.Settings) each.dot() else each, icon = icon, description = stringResource(name),
         color = Color.Transparent, ink = if (tab == current) Tone.Accent else Tone.Soft, padding = padding,
     )
+}
+
+/** Un punto junto al icono: en Ajustes hay una versión nueva. */
+private fun Modifier.dot() = drawWithContent {
+    drawContent()
+    drawCircle(Tone.Good, 4.dp.toPx(), center + Offset(13.dp.toPx(), -11.dp.toPx()))
 }
 
 @Composable

@@ -1,0 +1,4 @@
+* Type the Windows password from your phone; it is never stored.
+* Notice when there is a new version.
+* Safer: keys are no longer copied when you switch phones, and received files can't leave their folder.
+* Licenses available in Settings.

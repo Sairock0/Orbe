@@ -184,6 +184,7 @@ internal sealed class FileSession(Stream stream, Func<string, Task<bool>> open)
                     await DiskAsync(file.WriteAsync(_buffer.AsMemory(0, n), stall.Token));
                 }
             }
+            Folders.MarkAsReceived(temporary); // Antes que la fecha: escribir la marca la cambia.
             if (m.Long("m") is > 0 and < 32_503_680_000_000 and var modified) // La fecha de la foto, no la de la copia.
                 Disk(() => { File.SetLastWriteTimeUtc(temporary, DateTimeOffset.FromUnixTimeMilliseconds(modified).UtcDateTime); return 0; });
             final = Disk(() => Folders.Settle(temporary, folder, name));

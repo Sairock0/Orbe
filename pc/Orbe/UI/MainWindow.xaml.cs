@@ -14,6 +14,8 @@ public partial class MainWindow : Window
 {
     private readonly App _app;
     private readonly StartupOptions _options;
+    private PcState? _state;
+    private bool _installing;
     private readonly DispatcherTimer _renew = new() { Interval = PairingGate.Lifetime - TimeSpan.FromSeconds(30) };
 
     internal MainWindow(App app, StartupOptions options)
@@ -23,14 +25,25 @@ public partial class MainWindow : Window
         _renew.Tick += (_, _) => _app.Send("code");
         Closed += (_, _) => _renew.Stop();
         SourceInitialized += (_, _) => DarkTitleBar();
+        // Al actualizar se conserva lo que ya estuviera elegido.
+        InstallSignIn.IsChecked = SignInBox.IsChecked = WindowsService.IsFor(options);
     }
 
     /// <summary>Pinta lo que cuenta el programa en segundo plano.</summary>
     internal void Apply(PcState state)
     {
+        _state = state;
         ApplyTexts();
-        FirewallPanel.Visibility = state.Listening ? Visibility.Collapsed : Visibility.Visible;
-        MainPanel.Visibility = state.Listening ? Visibility.Visible : Visibility.Collapsed;
+        static Visibility Shown(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+        var install = _options.CanInstall && (_installing || !state.Portable);
+        InstallPanel.Visibility = Shown(install);
+        InstallOpen.Visibility = Shown(_options.CanInstall && !install);
+        FirewallPanel.Visibility = Shown(!install && !state.Listening);
+        MainPanel.Visibility = Shown(!install && state.Listening);
+        SignInBox.Visibility = Shown(Installer.IsInstalledCopy); // El servicio necesita el programa en Archivos de programa.
+        UpdatesBox.IsChecked = state.CheckUpdates;
+        NewVersion.Visibility = Shown(state.Latest is not null);
+        if (state.Latest is { } latest) NewVersionText.Text = Texts.NewVersion(latest);
         AutostartBox.IsChecked = Autostart.Enabled; // Al conceder el permiso puede haber pasado a esta versión.
         if (!state.Listening) return;
         if (state.PairingUri is { } uri) ShowCode(uri);
@@ -51,6 +64,93 @@ public partial class MainWindow : Window
         FirewallAllow.Content = Texts.FirewallAllow;
         FirewallSkip.Content = Texts.FirewallSkip;
         LanguageButton.Content = Texts.OtherLanguage;
+        LicensesButton.Content = Texts.Licenses;
+        InstallTitle.Text = Texts.InstallTitle(Installer.Exists);
+        InstallHelp.Text = Texts.InstallHelp;
+        InstallButton.Content = Texts.Install(Installer.Exists);
+        InstallLater.Content = Texts.InstallLater;
+        InstallOpen.Content = Texts.InstallOpen;
+        InstallError.Text = Texts.InstallFailed;
+        InstallAutostart.Content = Texts.Autostart;
+        InstallSignIn.Content = SignInBox.Content = Texts.SignIn;
+        InstallSignInHelp.Text = Texts.SignInHelp;
+        SignInBox.ToolTip = new ToolTip { Content = new TextBlock { Text = Texts.SignInHelp, MaxWidth = 360, Foreground = Brushes.Black } };
+        UpdatesBox.Content = Texts.Updates;
+        NewVersionButton.Content = Texts.Download;
+    }
+
+    private async void OnInstall(object sender, RoutedEventArgs e)
+    {
+        InstallButton.IsEnabled = InstallLater.IsEnabled = false;
+        InstallError.Visibility = Visibility.Collapsed;
+        var done = await Installer.RequestInstallAsync(_options, InstallSignIn.IsChecked == true);
+        InstallButton.IsEnabled = InstallLater.IsEnabled = true;
+        if (!done)
+        {
+            InstallError.Visibility = Visibility.Visible;
+            return;
+        }
+        Autostart.SetInstalled(InstallAutostart.IsChecked == true);
+        _app.Send("installed");
+    }
+
+    private void OnInstallLater(object sender, RoutedEventArgs e)
+    {
+        _installing = false;
+        _app.Send("portable");
+    }
+
+    private void OnInstallOpen(object sender, RoutedEventArgs e)
+    {
+        _installing = true;
+        if (_state is not null) Apply(_state with { PairingUri = null });
+    }
+
+    private async void OnSignIn(object sender, RoutedEventArgs e)
+    {
+        var on = SignInBox.IsChecked == true;
+        SignInBox.IsEnabled = false;
+        if (!await Installer.RequestSignInAsync(_options, on)) SignInBox.IsChecked = !on;
+        SignInBox.IsEnabled = true;
+        _app.Send("access");
+    }
+
+    private void OnUpdates(object sender, RoutedEventArgs e) => _app.Send("updates");
+
+    /// <summary>Abre la página de la versión en el navegador. Descargar y abrir el archivo lo hace la persona.</summary>
+    private void OnDownload(object sender, RoutedEventArgs e)
+    {
+        if (UpdateCheck.ParseVersion(_state?.Latest) is { } version) Open(UpdateCheck.PageOf(version));
+    }
+
+    /// <summary>Las licencias de lo que Orbe lleva dentro, en el editor de texto de siempre.</summary>
+    private void OnLicenses(object sender, RoutedEventArgs e)
+    {
+        var path = Path.Combine(_options.DataDirectory, "licencias.txt");
+        try
+        {
+            using var text = typeof(MainWindow).Assembly.GetManifestResourceStream("licencias.txt")!;
+            using var file = File.Create(path);
+            text.CopyTo(file);
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("licencias", x);
+            return;
+        }
+        Open(path);
+    }
+
+    private static void Open(string what)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(what) { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception x)
+        {
+            Log.Error("abrir", x);
+        }
     }
 
     private void OnLanguage(object sender, RoutedEventArgs e) => _app.Send("language");

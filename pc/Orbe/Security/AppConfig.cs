@@ -19,12 +19,15 @@ public sealed class AppConfig
     {
         public string PcId { get; set; } = "";
         public string? Language { get; set; }
+        public bool Portable { get; set; }
+        public bool CheckUpdates { get; set; } = true;
+        public string? Announced { get; set; }
         public List<PairedDevice> Devices { get; set; } = [];
     }
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private readonly Lock _gate = new();
-    private readonly string _path;
+    private readonly string? _path;
     private readonly Data _data;
 
     public AppConfig(string directory)
@@ -40,15 +43,48 @@ public sealed class AppConfig
         }
     }
 
+    /// <summary>Solo para consultar, sin archivo: la pantalla de inicio de Windows (<see cref="SignIn.SignInAccess"/>).</summary>
+    internal AppConfig(string pcId, IEnumerable<PairedDevice> devices)
+    {
+        DirectoryPath = "";
+        _data = new Data { PcId = pcId, Devices = [.. devices] };
+    }
+
     public string DirectoryPath { get; }
     public string PcId => _data.PcId;
+#if DEBUG
+    /// <summary>Para hacer capturas públicas sin que salga el nombre del PC de verdad.</summary>
+    public static string PcName => Environment.GetEnvironmentVariable("ORBE_NOMBRE") ?? Environment.MachineName;
+#else
     public static string PcName => Environment.MachineName;
+#endif
 
     /// <summary>"es", "en" o null para seguir a Windows.</summary>
     public string? Language
     {
         get => _data.Language;
         set { lock (_gate) { _data.Language = value; Save(); } }
+    }
+
+    /// <summary>Se eligió "Usar sin instalar": no se vuelve a proponer cada vez que se abre la ventana.</summary>
+    public bool Portable
+    {
+        get => _data.Portable;
+        set { lock (_gate) { _data.Portable = value; Save(); } }
+    }
+
+    /// <summary>Preguntar a GitHub una vez al día si hay una versión nueva.</summary>
+    public bool CheckUpdates
+    {
+        get => _data.CheckUpdates;
+        set { lock (_gate) { _data.CheckUpdates = value; Save(); } }
+    }
+
+    /// <summary>La última versión de la que ya se avisó junto al reloj.</summary>
+    public string? Announced
+    {
+        get => _data.Announced;
+        set { lock (_gate) { _data.Announced = value; Save(); } }
     }
 
     public IReadOnlyList<PairedDevice> Devices { get { lock (_gate) return [.. _data.Devices]; } }
@@ -126,6 +162,7 @@ public sealed class AppConfig
 
     private void Save()
     {
+        if (_path is null) return;
         var temp = _path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(_data, Json));
         File.Move(temp, _path, overwrite: true);

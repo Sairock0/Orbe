@@ -5,7 +5,8 @@ namespace Orbe.Platform;
 public static class Autostart
 {
     private const string KeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run", ValueName = "Orbe";
-    private static string Command => $"\"{Environment.ProcessPath}\" --minimized";
+    private static string Command => CommandFor(Environment.ProcessPath!);
+    private static string CommandFor(string exe) => $"\"{exe}\" --minimized";
 
     public static bool Enabled
     {
@@ -21,6 +22,16 @@ public static class Autostart
             else key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
     }
+
+    /// <summary>Que al iniciar Windows se abra el Orbe recién instalado, y no este.</summary>
+    public static void SetInstalled(bool on)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(KeyPath);
+        if (on) key.SetValue(ValueName, CommandFor(Installer.Exe));
+        else key.DeleteValue(ValueName, throwOnMissingValue: false);
+    }
+
+    public static void Remove() => SetInstalled(false);
 
     /// <summary>Si Windows abre al iniciar una versión anterior, pasa a abrir esta. Si no abre ninguna, se queda así.</summary>
     public static void Renew()

@@ -11,6 +11,7 @@
         <SolidColorBrush x:Key="Accent" Color="#8FB8D8" />
         <SolidColorBrush x:Key="OnAccent" Color="#10263A" />
         <SolidColorBrush x:Key="Good" Color="#8CCBA6" />
+        <SolidColorBrush x:Key="Warn" Color="#E5B98A" />
 
         <Style TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource Ink}" />

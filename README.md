@@ -12,10 +12,11 @@ Las dos apps están en español y en inglés.
 
 **En el PC (Windows 10 u 11 de 64 bits)**
 
-1. Descarga `Orbe-Windows-….exe` desde **Releases** y guárdalo en una carpeta fija, por ejemplo `Documentos\Orbe`.
-2. Ábrelo. Si Windows avisa de que no conoce la app: **Más información → Ejecutar de todas formas**.
-3. Pulsa **Permitir** y acepta el aviso de administrador. Solo hace falta una vez.
-4. Aparece un código QR. Déjalo a la vista.
+1. Descarga `Orbe-Windows-….exe` desde **Releases** y ábrelo. Si Windows avisa de que no conoce la app: **Más información → Ejecutar de todas formas**.
+2. Pulsa **Instalar** y acepta el aviso de administrador. Solo hace falta una vez, y después puedes borrar el archivo descargado.
+3. Aparece un código QR. Déjalo a la vista.
+
+Queda en el menú Inicio y se quita desde **Configuración › Aplicaciones**, como cualquier programa. Si prefieres no instalar nada, elige **Usar sin instalar**: funciona igual desde la carpeta donde lo guardes, menos lo de [escribir la contraseña desde el teléfono](#escribir-la-contraseña-de-windows-desde-el-teléfono).
 
 **En el teléfono (Android 7 o más nuevo)**
 
@@ -76,16 +77,33 @@ Con el PC apagado o suspendido, en la lista de PC aparece ⏻ para encenderlo. P
 
 1. El PC conectado por **cable** al router (por Wi-Fi casi ninguna tarjeta lo permite) y el teléfono en el Wi-Fi de ese router.
 2. Conectar una vez con Orbe 0.3.0 o posterior, para que el teléfono aprenda la dirección de la tarjeta de red.
-3. En el PC, marcar **Abrir Orbe al iniciar Windows**. Si Windows pide contraseña al arrancar, Orbe espera a que entres.
+3. En el PC, marcar **Abrir Orbe al iniciar Windows**. Si Windows pide contraseña al arrancar, mira el apartado siguiente.
 4. Si no enciende tras apagarlo: en el administrador de dispositivos, la tarjeta de red debe tener activado
    **Wake on Magic Packet**, y en la BIOS, **Wake on LAN** (a veces se llama "Power On by PCI-E").
+
+## Escribir la contraseña de Windows desde el teléfono
+
+Con Orbe instalado, marca en su ventana **Escribir la contraseña de Windows desde el teléfono** (Windows pedirá permiso de administrador). Desde entonces, si el PC está bloqueado o recién encendido, el teléfono muestra un cuadro para escribir la contraseña o el PIN, y el ratón para moverte por esa pantalla.
+
+- **La contraseña no se guarda**, ni en el teléfono ni en el PC: la escribes cada vez, viaja cifrada y se olvida.
+- Al encender el PC, Orbe pide también a los monitores que se enciendan, si admiten **DDC/CI**.
+- Mientras el PC está bloqueado no hay multimedia, sonido ni archivos: vuelven al entrar.
+- Para esto se añade un servicio de Windows, que arranca antes de que entres. Al desmarcar la casilla se quita.
+
+Hace falta Orbe 0.9.0 o posterior en los dos.
+
+## Versiones nuevas
+
+Orbe pregunta a GitHub una vez al día si hay una versión nueva y te avisa en el PC y en el teléfono. No envía ningún dato tuyo ni descarga nada por su cuenta. Se quita desmarcando **Avisar de versiones nuevas** en la ventana del PC.
+
+Para actualizar, descarga la nueva y ábrela: ofrece **Actualizar** y conserva tus teléfonos.
 
 ## Si algo no va
 
 - **El teléfono no encuentra el PC.** Comprueba que Orbe está abierto (icono junto al reloj) y que el teléfono usa el Wi-Fi de casa, no una red de invitados.
 - **El puntero no responde en una ventana concreta.** Windows no deja controlar programas abiertos como administrador desde uno normal.
-- **Moviste el .exe de carpeta.** Orbe volverá a pedir el permiso de Windows: es normal.
-- **Para contar un fallo.** Orbe anota lo que pasa con las conexiones en `%APPDATA%\Orbe\registro.txt` (sin claves ni códigos). Adjúntalo al abrir un aviso en **Issues**.
+- **Usas Orbe sin instalar y moviste el .exe de carpeta.** Orbe volverá a pedir el permiso de Windows: es normal.
+- **Para contar un fallo.** Orbe anota lo que pasa con las conexiones en `%APPDATA%\Orbe\registro.txt` (sin claves, códigos ni direcciones de tu red) y, lo de la pantalla de la contraseña, en `C:\Program Files\Orbe\registro-inicio.txt`. Adjúntalos al abrir un aviso en **Issues**.
 
 ## Seguridad
 
@@ -93,6 +111,8 @@ Con el PC apagado o suspendido, en la lista de PC aparece ⏻ para encenderlo. P
 - Todo va cifrado: TLS para las órdenes y AES-256-GCM para el movimiento.
 - El permiso del firewall vale solo para este programa, su puerto y tu red local.
 - Un teléfono emparejado puede ver y copiar los archivos a los que llega tu usuario de Windows. Empareja solo teléfonos de confianza.
+- Si activas escribir la contraseña desde el teléfono, un teléfono emparejado puede usar el ratón y el teclado en la pantalla de inicio de Windows, como quien está sentado delante: sin la contraseña no entra.
+- Lo que envías desde el teléfono llega marcado como descargado: Windows avisa antes de abrir un programa.
 - Puedes quitar un teléfono cuando quieras desde la ventana del PC.
 
 Los detalles están en [docs/PROTOCOLO.md](docs/PROTOCOLO.md). En [SECURITY.md](SECURITY.md) se explica cómo avisar en privado de un fallo de seguridad y cómo comprobar una descarga.
@@ -134,10 +154,11 @@ Both apps are available in English and Spanish.
 
 **On the PC (64-bit Windows 10 or 11)**
 
-1. Download `Orbe-Windows-….exe` from **Releases** and save it in a permanent folder, for example `Documents\Orbe`.
-2. Open it. If Windows says it doesn't recognize the app: **More info → Run anyway**.
-3. Click **Allow** and accept the administrator prompt. You only need to do this once.
-4. A QR code appears. Leave it on screen.
+1. Download `Orbe-Windows-….exe` from **Releases** and open it. If Windows says it doesn't recognize the app: **More info → Run anyway**.
+2. Click **Install** and accept the administrator prompt. You only need to do this once, and afterwards you can delete the downloaded file.
+3. A QR code appears. Leave it on screen.
+
+It goes in the Start menu and is removed from **Settings › Apps**, like any other program. If you'd rather not install anything, choose **Use without installing**: it works the same from whatever folder you keep it in, except for [typing the password from your phone](#type-the-windows-password-from-your-phone).
 
 **On the phone (Android 7 or newer)**
 
@@ -198,16 +219,33 @@ When the PC is off or asleep, a ⏻ appears next to it in the PC list to turn it
 
 1. The PC must be connected to the router by **cable** (almost no Wi-Fi card supports it), and the phone on that router's Wi-Fi.
 2. Connect once with Orbe 0.3.0 or later, so the phone learns the network card's address.
-3. On the PC, check **Open Orbe when Windows starts**. If Windows asks for a password at startup, Orbe waits until you sign in.
+3. On the PC, check **Open Orbe when Windows starts**. If Windows asks for a password at startup, see the next section.
 4. If it doesn't turn on after shutting down: in Device Manager, the network card must have
    **Wake on Magic Packet** enabled, and in the BIOS, **Wake on LAN** (sometimes called "Power On by PCI-E").
+
+## Type the Windows password from your phone
+
+With Orbe installed, tick **Type the Windows password from your phone** in its window (Windows will ask for administrator approval). From then on, when the PC is locked or has just been turned on, the phone shows a box to type the password or PIN, and the mouse to move around that screen.
+
+- **The password is never stored**, on the phone or on the PC: you type it each time, it travels encrypted and is forgotten.
+- When the PC turns on, Orbe also asks the monitors to turn on, if they support **DDC/CI**.
+- While the PC is locked there is no media, sound or files: they come back when you sign in.
+- This adds a Windows service, which starts before you sign in. Unticking the box removes it.
+
+Both sides need Orbe 0.9.0 or later.
+
+## New versions
+
+Orbe asks GitHub once a day whether there is a new version and tells you on the PC and on the phone. It sends none of your data and downloads nothing by itself. Turn it off by unticking **Tell me about new versions** in the PC window.
+
+To update, download the new one and open it: it offers **Update** and keeps your phones.
 
 ## Troubleshooting
 
 - **The phone can't find the PC.** Check that Orbe is open (icon next to the clock) and that the phone is on your home Wi-Fi, not a guest network.
 - **The pointer doesn't respond in a particular window.** Windows doesn't let a normal program control programs running as administrator.
-- **You moved the .exe to another folder.** Orbe will ask for the Windows permission again: that's normal.
-- **Reporting a bug.** Orbe logs what happens with connections in `%APPDATA%\Orbe\registro.txt` (no keys or codes). Attach it when you open an issue in **Issues**.
+- **You use Orbe without installing and moved the .exe to another folder.** Orbe will ask for the Windows permission again: that's normal.
+- **Reporting a bug.** Orbe logs what happens with connections in `%APPDATA%\Orbe\registro.txt` (no keys, codes or addresses from your network) and, for the password screen, in `C:\Program Files\Orbe\registro-inicio.txt`. Attach them when you open an issue in **Issues**.
 
 ## Security
 
@@ -215,6 +253,8 @@ When the PC is off or asleep, a ⏻ appears next to it in the PC list to turn it
 - Everything is encrypted: TLS for commands and AES-256-GCM for movement.
 - The firewall permission applies only to this program, its port and your local network.
 - A paired phone can see and copy the files your Windows user has access to. Only pair phones you trust.
+- If you turn on typing the password from your phone, a paired phone can use the mouse and keyboard on the Windows sign-in screen, like someone sitting in front of it: without the password it can't get in.
+- What you send from the phone arrives marked as downloaded: Windows warns you before opening a program.
 - You can remove a phone at any time from the PC window.
 
 The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md). [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately and how to check a download.

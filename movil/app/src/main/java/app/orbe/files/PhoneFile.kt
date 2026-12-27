@@ -17,6 +17,15 @@ import java.util.concurrent.TimeUnit
 
 fun mimeOf(name: String) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
 
+/** Los signos invisibles que dan la vuelta al texto y sirven para disfrazar la extensión. */
+private fun reorders(c: Char) = c == '\u061C' || c in '\u200E'..'\u200F' || c in '\u202A'..'\u202E' || c in '\u2066'..'\u2069'
+
+/** Un nombre que no puede señalar a otra carpeta ni disfrazarse, venga lo que venga del PC. */
+fun safeName(name: String): String {
+    val clean = name.map { if (it == '/' || it == '\\' || it.isISOControl() || reorders(it)) '_' else it }.joinToString("").trim().take(200)
+    return if (clean.isEmpty() || clean.all { it == '.' }) "archivo" else clean
+}
+
 /** Un archivo que está llegando a Descargas/Orbe. Las demás apps no lo ven hasta que está entero. */
 interface PhoneFile {
     fun write(): OutputStream
@@ -28,7 +37,7 @@ interface PhoneFile {
         const val FOLDER = "Orbe"
 
         fun create(context: Context, name: String): PhoneFile = try {
-            if (Build.VERSION.SDK_INT >= 29) SharedFile(context, name) else OldFile(context, name)
+            if (Build.VERSION.SDK_INT >= 29) SharedFile(context, safeName(name)) else OldFile(context, safeName(name))
         } catch (e: FileError) {
             throw e
         } catch (_: Exception) {

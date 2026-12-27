@@ -11,6 +11,7 @@ using Orbe.Input;
 using Orbe.Media;
 using Orbe.Platform;
 using Orbe.Security;
+using Orbe.SignIn;
 
 namespace Orbe.Net;
 
@@ -19,8 +20,11 @@ public sealed class OrbeServer : IDisposable
 {
     public const int DefaultPort = 48620;
     private const int MaxConnections = 32;
+    /// <summary>De una misma dirección solo pueden estar sin identificarse unas pocas a la vez: un extraño en la red no deja sin sitio a los teléfonos.</summary>
+    internal const int MaxStrangers = 4;
 
     private readonly ConcurrentDictionary<ulong, ClientSession> _sessions = new(), _fileSessions = new();
+    private readonly Dictionary<IPAddress, int> _strangers = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly X509Certificate2 _certificate;
     private readonly TcpListener _tcp;
@@ -33,11 +37,15 @@ public sealed class OrbeServer : IDisposable
     private long _timeSentAt;
     private int _timeAgain;
     private int _mediaBusy, _soundBusy;
-    private int _connections;
+    private long _awakenAt; // 0: en cuanto se pueda.
+    private int _connections, _greeted;
+    private volatile bool _locked, _handedOver;
+    private volatile string? _latest;
 
     public OrbeServer(AppConfig config, X509Certificate2 certificate, IInputSink input, IDisplayMap displays, int port = DefaultPort, IPAddress? bind = null,
-        IMediaWatcher? media = null, IAudioOutputs? sound = null, Func<string, Task<bool>>? open = null)
+        IMediaWatcher? media = null, IAudioOutputs? sound = null, Func<string, Task<bool>>? open = null, PasswordTyper? signIn = null)
     {
+        SignIn = signIn;
         (Config, _certificate, Input, Displays) = (config, certificate, input, displays);
         Media = media ?? new MediaWatcher();
         Sound = sound ?? new AudioOutputs();
@@ -61,8 +69,13 @@ public sealed class OrbeServer : IDisposable
     internal IAudioOutputs Sound { get; }
     internal Func<string, Task<bool>> OpenFile { get; }
 
+    /// <summary>Solo en la pantalla de inicio de Windows: quien escribe la contraseña. Ahí el teléfono puede hacer mucho menos.</summary>
+    internal PasswordTyper? SignIn { get; }
+
     /// <summary>Cambió la lista de teléfonos emparejados o conectados.</summary>
     public event Action? Changed;
+    /// <summary>Entró el primer teléfono.</summary>
+    public event Action? FirstPhone;
 
     public bool IsConnected(string deviceId) => _sessions.Values.Any(s => s.DeviceId == deviceId);
     public int ConnectedCount => _sessions.Values.Select(s => s.DeviceId).Distinct().Count();
@@ -72,10 +85,47 @@ public sealed class OrbeServer : IDisposable
         new Thread(ReceiveUdp) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "Orbe UDP" }.Start();
         // La red va por su cuenta, nunca por el hilo de la ventana: si la ventana se atasca, el teléfono sigue atendido.
         _ = Task.Run(AcceptAsync);
-        _cursorTimer = new Timer(_ => CheckCursor(), null, 300, 300);
+        _cursorTimer = new Timer(_ => { CheckCursor(); KeepAwake(); }, null, 300, 300);
+        Displays.Changed += SendDisplays;
+        if (SignIn is not null) return; // En la pantalla de inicio no hay programas ni sonido que contar.
         _mediaTimer = new Timer(_ => CheckMedia(), null, 500, 500);
         _soundTimer = new Timer(_ => CheckSound(), null, 500, 500);
-        Displays.Changed += SendDisplays;
+    }
+
+    /// <summary>
+    /// Se bloqueó el PC y el teléfono pasa a hablar con la pantalla de inicio (<see cref="SignInScreen"/>): se suelta el puerto y se
+    /// despide a los teléfonos, que vuelven a conectarse solos. Las copias de archivos en marcha siguen hasta terminar.
+    /// </summary>
+    public void HandOver()
+    {
+        _handedOver = true;
+        StopListening();
+        foreach (var s in _sessions.Values) s.Dispose();
+    }
+
+    /// <summary>El PC se bloqueó o se desbloqueó y nadie más puede atender al teléfono: por lo menos, que lo sepa.</summary>
+    public void SetLocked(bool locked)
+    {
+        _locked = locked;
+        Tell(LockJson());
+    }
+
+    internal JsonObject LockJson() => new() { ["t"] = "lock", ["on"] = _locked || SignIn is not null, ["type"] = SignIn is not null };
+
+    /// <summary>Hay una versión más nueva de Orbe. Los teléfonos se enteran por aquí y así no preguntan ellos a Internet.</summary>
+    internal string? Latest
+    {
+        get => _latest;
+        set
+        {
+            _latest = value;
+            if (value is not null) Tell(new() { ["t"] = "latest", ["v"] = value });
+        }
+    }
+
+    private void Tell(JsonObject message)
+    {
+        foreach (var s in _sessions.Values) s.Send(message);
     }
 
     public string PairingUri()
@@ -107,28 +157,51 @@ public sealed class OrbeServer : IDisposable
             }
             catch (Exception e)
             {
+                if (_handedOver) return;
                 Log.Error("aceptar", e);
                 await Task.Delay(100);
                 continue;
             }
-            if (Interlocked.Increment(ref _connections) > MaxConnections)
+            if (client.Client.RemoteEndPoint is not IPEndPoint { Address: var from } || !Enter(from))
             {
-                Interlocked.Decrement(ref _connections);
                 client.Dispose();
                 continue;
             }
-            _ = ServeAsync(client);
+            _ = ServeAsync(client, from);
         }
     }
 
-    private async Task ServeAsync(TcpClient client)
+    /// <summary>Los que ya se identificaron no cuentan aquí: su sitio no lo puede ocupar nadie sin clave.</summary>
+    private bool Enter(IPAddress from)
     {
-        var from = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "?";
-        Log.Write($"{from}: llega una conexión");
+        lock (_strangers)
+        {
+            var here = _strangers.GetValueOrDefault(from);
+            if (here >= MaxStrangers || _strangers.Values.Sum() >= MaxConnections) return false;
+            _strangers[from] = here + 1;
+            return true;
+        }
+    }
+
+    private void Leave(IPAddress from)
+    {
+        lock (_strangers)
+            if (_strangers[from] == 1) _strangers.Remove(from);
+            else _strangers[from]--;
+    }
+
+    private async Task ServeAsync(TcpClient client, IPAddress from)
+    {
         ClientSession? session = null;
+        var known = false;
         try
         {
-            session = new ClientSession(this, client, _certificate);
+            session = new ClientSession(this, client, _certificate, () =>
+            {
+                known = true;
+                Leave(from);
+                return Interlocked.Increment(ref _connections) <= MaxConnections;
+            });
             await session.RunAsync(_stop.Token);
             Log.Write($"{from}: {session.Outcome}; se fue");
         }
@@ -141,7 +214,8 @@ public sealed class OrbeServer : IDisposable
         {
             if (session is null) client.Dispose();
             else session.Dispose();
-            Interlocked.Decrement(ref _connections);
+            if (known) Interlocked.Decrement(ref _connections);
+            else Leave(from);
             if (session is not null) _fileSessions.TryRemove(session.Id, out _);
             if (session is not null && _sessions.TryRemove(session.Id, out _)) Changed?.Invoke();
         }
@@ -152,6 +226,9 @@ public sealed class OrbeServer : IDisposable
         foreach (var old in _sessions.Values.Where(s => s.DeviceId == session.DeviceId)) old.Dispose();
         _sessions[session.Id] = session;
         Volatile.Write(ref _timeAgain, 1); // El saludo pudo llevar una posición vieja: se vuelve a mandar.
+        Volatile.Write(ref _awakenAt, 0);
+        if (_handedOver) session.Dispose(); // Entró justo al bloquearse el PC.
+        if (Interlocked.Exchange(ref _greeted, 1) == 0) FirstPhone?.Invoke();
         Changed?.Invoke();
     }
 
@@ -175,7 +252,7 @@ public sealed class OrbeServer : IDisposable
             }
             catch (SocketException)
             {
-                if (_stop.IsCancellationRequested) return;
+                if (_stop.IsCancellationRequested || _handedOver) return;
                 continue;
             }
             var packet = buffer.AsSpan(0, length);
@@ -228,7 +305,7 @@ public sealed class OrbeServer : IDisposable
             {
                 "look" => Displays.Look(),
                 "on" or "off" => Displays.Power(id, action == "on"),
-                "enable" or "disable" => Displays.Enable(id, action == "enable"),
+                "enable" or "disable" when SignIn is null => Displays.Enable(id, action == "enable"),
                 _ => false
             };
         }
@@ -318,6 +395,21 @@ public sealed class OrbeServer : IDisposable
         foreach (var s in _sessions.Values) s.Send(new JsonObject { ["t"] = "cursor", ["d"] = id });
     }
 
+    /// <summary>
+    /// Si el teléfono despertó al PC, enciende la pantalla y no lo deja dormirse mientras siga conectado. En cuanto alguien usa
+    /// el PC manda Windows otra vez. Con "Apagar todas" no hace nada: ahí el PC no estaba dormido.
+    /// </summary>
+    private void KeepAwake()
+    {
+        if (_sessions.IsEmpty || !Input.WokeAlone) return;
+        var last = Volatile.Read(ref _awakenAt);
+        var now = Environment.TickCount64;
+        if (last != 0 && now - last < 20_000) return;
+        if (last == 0) Log.Write("El PC despertó por la red: se enciende la pantalla");
+        Volatile.Write(ref _awakenAt, now);
+        Input.Awaken();
+    }
+
     /// <summary>Direcciones de este PC, primero las que tienen salida al router.</summary>
     public static IEnumerable<IPAddress> LocalAddresses() =>
         from nic in NetworkInterface.GetAllNetworkInterfaces()
@@ -329,15 +421,20 @@ public sealed class OrbeServer : IDisposable
         orderby gateway descending, nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet descending
         select a.Address;
 
-    public void Dispose()
+    private void StopListening()
     {
-        _stop.Cancel();
         Displays.Changed -= SendDisplays;
         _cursorTimer?.Dispose();
         _mediaTimer?.Dispose();
         _soundTimer?.Dispose();
         _tcp.Dispose();
         _udp.Dispose();
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        StopListening();
         foreach (var s in _sessions.Values.Concat(_fileSessions.Values)) s.Dispose();
     }
 }

@@ -220,4 +220,20 @@
     <string name="copying_to_phone">Copying to the phone</string>
     <string name="copying_to_pc">Copying to the PC</string>
     <string name="close">Close</string>
+    <string name="licenses">Licenses</string>
+    <string name="locked">Locked</string>
+    <string name="locked_notice">The PC is locked. To type the password from here, open Orbe on the PC, install it and tick “Type the Windows password from your phone”.</string>
+    <string name="signin_title">The PC wants the password</string>
+    <string name="signin_hint">Windows password or PIN</string>
+    <string name="signin_enter">Sign in</string>
+    <string name="signin_entering">Signing in…</string>
+    <string name="signin_show">Show password</string>
+    <string name="signin_hide">Hide password</string>
+    <string name="signin_help">Orbe types it on the PC and forgets it: it isn\'t stored anywhere.</string>
+    <string name="signin_wrong">Windows didn\'t let you in. Check the password and try again.</string>
+    <string name="signin_field">I can\'t find the password box on the PC. Use the pad to get to it and try again.</string>
+    <string name="signin_pad_hint">The mouse works here too</string>
+    <string name="error_locked">The PC is locked. Sign in to Windows and try again.</string>
+    <string name="new_version">Orbe %1$s is available</string>
+    <string name="download">Download</string>
 </resources>

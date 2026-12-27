@@ -83,12 +83,16 @@ public static class Firewall
         }
     }
 
+    /// <summary>Quita los permisos de un programa que se desinstala. Corre como administrador.</summary>
+    public static void Remove(string path) => RemoveOwn(Create<IFirewallPolicy>("HNetCfg.FwPolicy2").Rules, path);
+
     /// <summary>Corre ya como administrador.</summary>
-    public static int Install(int port)
+    /// <param name="path">El programa que recibe el permiso; si no se dice, este.</param>
+    public static int Install(int port, string? path = null)
     {
+        path ??= Environment.ProcessPath!;
         try
         {
-            var path = Environment.ProcessPath!;
             var rules = Create<IFirewallPolicy>("HNetCfg.FwPolicy2").Rules;
 
             // Si antes se pulsó "Cancelar" en el aviso de Windows, quedó una regla que bloquea a Orbe y gana a las demás.

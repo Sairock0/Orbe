@@ -36,6 +36,31 @@ internal static class Upgrade
         }
     }
 
+    /// <summary>Cierra los Orbe abiertos con estos datos, sean de la versión que sean, y espera a que terminen.</summary>
+    public static void CloseAll(string dataDirectory)
+    {
+        for (nint window = 0; (window = FindWindowExW(0, window, TrayIcon.ClassName, null)) != 0;)
+        {
+            GetWindowThreadProcessId(window, out var pid);
+            if (pid == Environment.ProcessId || Look(pid) is not { } other || !other.Options.DataDirectory.Equals(dataDirectory, StringComparison.OrdinalIgnoreCase)) continue;
+            PostMessageW(window, WmClose, 0, 0);
+            WaitFor((int)pid, 8);
+        }
+    }
+
+    public static void WaitFor(int pid, int seconds)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            process.WaitForExit(TimeSpan.FromSeconds(seconds));
+        }
+        catch (Exception e) when (e is ArgumentException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // Ya había terminado.
+        }
+    }
+
     public static Version Mine => typeof(Upgrade).Assembly.GetName().Version!;
 
     /// <summary>Null si no existe o no lo dice.</summary>

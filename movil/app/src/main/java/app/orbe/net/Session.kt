@@ -45,7 +45,14 @@ data class ProgramVolume(val name: String?, val level: Int, val muted: Boolean) 
  */
 data class Media(val app: String, val name: String, val can: Set<String>, val title: String?, val artist: String?)
 
-/** El PC rechazó la entrada. [why]: "token", "unknown" o "version". */
+/** El PC pide la contraseña de Windows. [canType]: se puede escribir desde aquí (Orbe instalado en el PC con esa opción, desde 0.9.0). */
+data class PcLock(val on: Boolean, val canType: Boolean) {
+    companion object {
+        fun from(o: JSONObject) = PcLock(o.optBoolean("on"), o.optBoolean("type"))
+    }
+}
+
+/** El PC rechazó la entrada. [why]: "token", "unknown", "version" o "locked". */
 class Denied(val why: String) : IOException()
 
 /** Conexión abierta con un PC. */

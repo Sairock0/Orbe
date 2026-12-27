@@ -16,9 +16,16 @@ internal sealed record PhoneRow(string Id, string Name, bool Connected, DateTime
 /// <param name="PairingUri">Enlace nuevo para el QR, o null si sigue valiendo el que se ve.</param>
 internal sealed record PcState(bool Spanish, bool Listening, IReadOnlyList<PhoneRow> Phones, string? PairingUri)
 {
+    /// <summary>Versión nueva publicada, si la hay.</summary>
+    public string? Latest { get; init; }
+    /// <summary>Se eligió usar Orbe sin instalarlo.</summary>
+    public bool Portable { get; init; }
+    public bool CheckUpdates { get; init; } = true;
+
     public JsonObject ToJson() => new()
     {
         ["t"] = "state", ["es"] = Spanish, ["listening"] = Listening, ["uri"] = PairingUri,
+        ["latest"] = Latest, ["portable"] = Portable, ["updates"] = CheckUpdates,
         ["phones"] = new JsonArray([.. Phones.Select(p => (JsonNode)new JsonObject
         {
             ["id"] = p.Id, ["name"] = p.Name, ["on"] = p.Connected, ["seen"] = p.LastSeen.ToString("O", CultureInfo.InvariantCulture)
@@ -28,7 +35,10 @@ internal sealed record PcState(bool Spanish, bool Listening, IReadOnlyList<Phone
     public static PcState From(JsonObject m) => new((bool)m["es"]!, (bool)m["listening"]!,
         [.. m["phones"]!.AsArray().Select(p => new PhoneRow((string)p!["id"]!, (string)p["name"]!, (bool)p["on"]!,
             DateTime.Parse((string)p["seen"]!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)))],
-        (string?)m["uri"]);
+        (string?)m["uri"])
+    {
+        Latest = (string?)m["latest"], Portable = (bool)m["portable"]!, CheckUpdates = (bool)m["updates"]!
+    };
 }
 
 /// <summary>

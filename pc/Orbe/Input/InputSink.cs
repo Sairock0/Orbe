@@ -20,11 +20,22 @@ public interface IInputSink
     Display? CurrentDisplay { get; }
     /// <summary>Una de <see cref="Orbe.Platform.Power.Actions"/>.</summary>
     void Power(string action);
+    /// <summary>El PC despertó por la red y sigue con la pantalla apagada, sin nadie delante.</summary>
+    bool WokeAlone { get; }
+    void Awaken();
 }
 
 public sealed class WindowsInput(IDisplayMap displays) : IInputSink
 {
     public void Power(string action) => Orbe.Platform.Power.Run(action);
+    public bool WokeAlone => Orbe.Platform.Power.WokeAlone;
+    public void Awaken() => Orbe.Platform.Power.Awaken();
+
+    /// <summary>
+    /// Escribe con las teclas de verdad de la distribución del PC en vez de mandar el carácter hecho. Lo usa la pantalla de inicio de
+    /// Windows, donde no hay certeza de que lo segundo funcione.
+    /// </summary>
+    public bool RealKeys { get; init; }
 
     private static readonly int InputSize = Marshal.SizeOf<Native.INPUT>();
     private readonly Lock _gate = new();
@@ -38,6 +49,7 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
         get
         {
             var all = displays.All;
+            SignIn.InputDesktop.Attach();
             return all.Count > 0 && Native.GetCursorPos(out var p) ? PointerMath.Nearest(all, p.X, p.Y) : null;
         }
     }
@@ -53,6 +65,7 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
     {
         var (x, y) = display.Center;
         _pointer.Reset();
+        SignIn.InputDesktop.Attach();
         lock (_gate) MoveTo(displays.All, x, y);
         Jumped?.Invoke(x, y, display);
     }
@@ -98,8 +111,15 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
     public void Text(string text)
     {
         var inputs = new List<Native.INPUT>(text.Length * 2);
+        SignIn.InputDesktop.Attach();
+        var layout = RealKeys ? Layout : 0;
         foreach (var c in text)
         {
+            if (RealKeys && c >= ' ' && KeyStroke.For(c, layout, capsLock: (Native.GetKeyState(0x14) & 1) != 0) is { } stroke)
+            {
+                inputs.AddRange(stroke.Presses.Select(p => Keyboard(p.Vk, (ushort)Native.MapVirtualKeyW(p.Vk, 0), (p.Down ? 0 : Native.KeyUp) | (p.Vk == 0xA5 ? Native.KeyExtended : 0))));
+                continue;
+            }
             // Enter y Tab como teclas reales: muchos programas ignoran su versión "texto".
             ushort vk = c switch { '\n' => 0x0D, '\t' => 0x09, _ => 0 };
             if (c == '\r') continue;
@@ -120,10 +140,13 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
 
     public (ushort Vk, bool Shift)? KeyFor(char c)
     {
-        var thread = Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out _);
-        var scan = Native.VkKeyScanExW(c, Native.GetKeyboardLayout(thread));
+        SignIn.InputDesktop.Attach();
+        var scan = Native.VkKeyScanExW(c, Layout);
         return scan == -1 ? null : ((ushort)(scan & 0xFF), (scan & 0x100) != 0);
     }
+
+    /// <summary>La distribución del teclado en la ventana de delante.</summary>
+    private static nint Layout => Native.GetKeyboardLayout(Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out _));
 
     private static Native.INPUT Keyboard(ushort vk, ushort scan, uint flags) => new()
     {
@@ -137,5 +160,9 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
         u = new() { mi = new() { dx = x, dy = y, mouseData = unchecked((uint)data), dwFlags = flags } }
     }]);
 
-    private static void Send(Native.INPUT[] inputs) => Native.SendInput((uint)inputs.Length, inputs, InputSize);
+    private static void Send(Native.INPUT[] inputs)
+    {
+        SignIn.InputDesktop.Attach();
+        Native.SendInput((uint)inputs.Length, inputs, InputSize);
+    }
 }

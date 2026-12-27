@@ -33,6 +33,7 @@ internal sealed class TrayIcon : IDisposable
         if (_window == 0) throw new System.ComponentModel.Win32Exception();
         // 32512: el icono que el compilador pone dentro del .exe.
         _icon = LoadImageW(module, 32512, 1, GetSystemMetrics(49), GetSystemMetrics(50), 0);
+        WindowsSession.Notify(_window);
         Add();
     }
 
@@ -40,6 +41,8 @@ internal sealed class TrayIcon : IDisposable
     public event Action? Opened;
     public event Action? ExitRequested;
     public event Action? DisplaysChanged;
+    /// <summary>Se bloqueó (true) o se desbloqueó (false) la sesión.</summary>
+    public event Action<bool>? LockChanged;
 
     public string Tooltip
     {
@@ -121,6 +124,9 @@ internal sealed class TrayIcon : IDisposable
                     return 0;
                 case 0x007E: // WM_DISPLAYCHANGE
                     DisplaysChanged?.Invoke();
+                    return 0;
+                case 0x02B1 when w is 7 or 8: // WM_WTSSESSION_CHANGE
+                    LockChanged?.Invoke(w == 7);
                     return 0;
                 case 0x0010: // WM_CLOSE: una versión nueva pide el sitio, o alguien que el programa termine.
                 case 0x0016 when w != 0: // WM_ENDSESSION: Windows se apaga o se cierra la sesión.

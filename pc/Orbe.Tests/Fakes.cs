@@ -41,6 +41,8 @@ public sealed class RecordingInput : IInputSink
     public void JumpTo(Display display) { CurrentDisplay = display; Add($"jump {display.Name}"); }
     public Display? CurrentDisplay { get; set; }
     public void Power(string action) => Add($"power {action}");
+    public bool WokeAlone { get; set; }
+    public void Awaken() => Add("awaken");
 }
 
 public sealed class FakeDisplays : IDisplayMap

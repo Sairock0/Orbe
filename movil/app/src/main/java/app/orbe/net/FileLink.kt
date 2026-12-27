@@ -37,7 +37,9 @@ class FileLink(input: InputStream, private val output: OutputStream, private val
     fun greet(device: String, secret: String) {
         send(JSONObject().put("t", "files").put("v", 1).put("id", device).put("secret", secret))
         val reply = receive()
-        if (reply.optString("t") != "files") throw Denied(reply.optString("why"))
+        if (reply.optString("t") == "files") return
+        val why = reply.optString("why")
+        throw if (why == "locked") FileError(why) else Denied(why)
     }
 
     fun roots(): Roots {

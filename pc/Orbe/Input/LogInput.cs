@@ -21,5 +21,7 @@ public sealed class LogInput(string path, IDisplayMap displays) : IInputSink
     public void JumpTo(Display display) { _display = display; Log($"jump {display.Name}"); }
     public Display? CurrentDisplay => _display;
     public void Power(string action) => Log($"power {action}");
+    public bool WokeAlone => false;
+    public void Awaken() => Log("awaken");
 }
 #endif

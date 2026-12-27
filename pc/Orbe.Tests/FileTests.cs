@@ -151,6 +151,9 @@ public sealed class FileTests : IAsyncLifetime
     [InlineData(@"\\.\PhysicalDrive0")]
     [InlineData(@"\\?\C:\Windows")]
     [InlineData(@"//?/C:/Windows")]
+    [InlineData(@"\??\C:\Windows")]
+    [InlineData(@"\??\pipe\algo")]
+    [InlineData(@"C:\Windows\win.ini:oculto")]
     [InlineData("")]
     public async Task Una_ruta_que_no_es_de_un_disco_se_rechaza(string path)
     {
@@ -222,6 +225,16 @@ public sealed class FileTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Lo_que_llega_del_telefono_queda_marcado_como_de_fuera()
+    {
+        await PutAsync("programa.exe", [1], modified: 1714979289000);
+        var path = Path.Combine(_files, "programa.exe");
+        Assert.Contains("ZoneId=3", File.ReadAllText(path + ":Zone.Identifier")); // Windows avisa antes de abrirlo.
+        Assert.Equal([1], File.ReadAllBytes(path));
+        Assert.Equal(2024, File.GetLastWriteTimeUtc(path).Year);
+    }
+
+    [Fact]
     public async Task Una_copia_a_medias_no_deja_rastro()
     {
         await _link.SendAsync(new() { ["t"] = "put", ["path"] = _files, ["name"] = "grande.bin", ["s"] = 10_000_000 });
@@ -254,6 +267,7 @@ public sealed class FileTests : IAsyncLifetime
     [InlineData("com1", "_com1")]
     [InlineData(".gitignore", ".gitignore")]
     [InlineData("...", "archivo")]
+    [InlineData("foto\u202Egpj.exe", "foto_gpj.exe")]
     [InlineData(null, "archivo")]
     public void Nombres_validos_en_Windows(string? name, string expected) => Assert.Equal(expected, Folders.SafeName(name));
 

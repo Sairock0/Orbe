@@ -10,7 +10,8 @@ public class WindowTests
     public void El_estado_llega_igual_a_la_ventana()
     {
         var seen = new DateTime(2026, 12, 21, 17, 30, 15, 123, DateTimeKind.Utc);
-        var sent = new PcState(true, true, [new("a1", "Teléfono \"de\" José\n📱", true, seen), new("b2", "Otro", false, seen.AddDays(-3))], "orbe://pair?h=1.2.3.4&k=x");
+        var sent = new PcState(true, true, [new("a1", "Teléfono \"de\" José\n📱", true, seen), new("b2", "Otro", false, seen.AddDays(-3))], "orbe://pair?h=1.2.3.4&k=x")
+            { Latest = "0.9.1", Portable = true, CheckUpdates = false };
 
         var line = sent.ToJson().ToJsonString();
         var received = PcState.From(WindowProcess.Parse(line)!);
@@ -18,6 +19,7 @@ public class WindowTests
         Assert.DoesNotContain('\n', line); // Un mensaje por línea: un nombre raro no puede partirlo.
         Assert.Equal((sent.Spanish, sent.Listening, sent.PairingUri), (received.Spanish, received.Listening, received.PairingUri));
         Assert.Equal(sent.Phones, received.Phones);
+        Assert.Equal(("0.9.1", true, false), (received.Latest, received.Portable, received.CheckUpdates));
         Assert.Equal(DateTimeKind.Utc, received.Phones[0].LastSeen.Kind);
     }
 

@@ -461,6 +461,7 @@ private fun reason(why: String?) = when (why) {
     "access" -> R.string.error_access
     "missing" -> R.string.error_missing
     "busy" -> R.string.error_busy
+    "locked" -> R.string.error_locked
     "full" -> R.string.error_full
     "toobig" -> R.string.error_toobig
     "changed" -> R.string.error_changed

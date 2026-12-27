@@ -87,14 +87,17 @@ internal static class Folders
     {
         if (path is not { Length: > 0 and < 32000 } || path.Contains('\0') || !Path.IsPathFullyQualified(path)) return null;
         var full = Path.GetFullPath(path);
-        return full.StartsWith(@"\\?\") || full.StartsWith(@"\\.\") ? null : full;
+        // Se dice lo que vale y no lo que no: Windows entiende varias formas de nombrar un dispositivo ("\\?\", "\\.\", "\??\"…).
+        var disk = full.Length >= 3 && char.IsAsciiLetter(full[0]) && full[1] == ':' && full[2] == '\\';
+        var network = full.Length >= 3 && full.StartsWith(@"\\") && full[2] is not ('?' or '.' or '\\');
+        return (disk || network) && full.IndexOf(':', 2) < 0 ? full : null; // Otro ":" sería un contenido oculto dentro de un archivo.
     }
 
     /// <summary>Un nombre válido en Windows a partir del que manda el teléfono. Nunca puede señalar a otra carpeta.</summary>
     public static string SafeName(string? name)
     {
         var bad = Path.GetInvalidFileNameChars();
-        var clean = new string([.. (name ?? "").Select(c => bad.Contains(c) || char.IsControl(c) ? '_' : c)]).Trim().TrimEnd('.', ' ');
+        var clean = new string([.. (name ?? "").Select(c => bad.Contains(c) || char.IsControl(c) || Reorders(c) ? '_' : c)]).Trim().TrimEnd('.', ' ');
         var extension = Path.GetExtension(clean);
         if (extension.Length > 20) extension = "";
         var stem = clean[..^extension.Length];
@@ -102,6 +105,24 @@ internal static class Folders
         if (stem.Length > 0 && char.IsHighSurrogate(stem[^1])) stem = stem[..^1];
         if (stem.Length == 0) (stem, extension) = (extension.Length > 1 ? extension : "archivo", ""); // ".gitignore" es un nombre entero.
         return (IsDevice(stem.Split('.')[0].TrimEnd()) ? "_" : "") + stem + extension;
+    }
+
+    /// <summary>Los signos invisibles que dan la vuelta al texto: con ellos, "foto?gpj.exe" se ve como "fotoexe.jpg".</summary>
+    private static bool Reorders(char c) => c is '\u061C' or '\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069');
+
+    /// <summary>
+    /// Anota en el archivo que vino de fuera, como hacen los navegadores: así Windows avisa antes de abrir un programa que llegó
+    /// del teléfono. En un disco que no admite la marca (FAT32, exFAT) se queda sin ella.
+    /// </summary>
+    public static void MarkAsReceived(string path)
+    {
+        try
+        {
+            File.WriteAllText(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+        }
     }
 
     private static bool IsDevice(string stem) => stem.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL" ||

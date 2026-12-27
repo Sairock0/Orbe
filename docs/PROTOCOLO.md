@@ -30,7 +30,7 @@ El primer mensaje del teléfono es uno de estos. Antes de aceptarlo, el PC no ob
 {"t":"auth","v":1,"id":"<teléfono>","secret":"<clave guardada>"}
 ```
 
-El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hello` trae `secret` (solo al emparejar), `pc`, `displays`, `disabled` (desde 0.8.0), `cursor`, `udp` con el identificador de sesión y la clave AES, `files`: 1 si el PC atiende conexiones de archivos (desde 0.7.0) y `wake` (desde 0.3.0): `mac` de la tarjeta de red por la que habla el teléfono y `bcast`, su dirección de difusión, para encender el PC con Wake-on-LAN. El PC guarda únicamente el SHA-256 de `secret`.
+El PC responde `hello` o `{"t":"denied","why":"token|unknown|version|locked"}`. El `hello` trae `secret` (solo al emparejar), `pc` (con `version` desde 0.9.0), `lock` y `latest` (desde 0.9.0, ver [Pantalla de la contraseña](#pantalla-de-la-contraseña-desde-090)), `displays`, `disabled` (desde 0.8.0), `cursor`, `udp` con el identificador de sesión y la clave AES, `files`: 1 si el PC atiende conexiones de archivos (desde 0.7.0) y `wake` (desde 0.3.0): `mac` de la tarjeta de red por la que habla el teléfono y `bcast`, su dirección de difusión, para encender el PC con Wake-on-LAN. El PC guarda únicamente el SHA-256 de `secret`.
 
 | Del teléfono | Campos |
 |---|---|
@@ -45,6 +45,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio`, `episodes` (la lista de capítulos, desde 0.7.1) o `skip`. El PC la traduce al atajo del reproductor de delante (desde 0.4.0). Si delante no hay ninguno, va al que tenga un video detrás o en otra pantalla: lo que se puede se le pide a través de Windows, y para lo demás se pone delante su ventana (desde 0.7.1). También `volup`, `voldown` y `mute`: el volumen propio del programa (Spotify, YouTube, Netflix, VLC) en el mezclador de Windows, o el general si no tiene; el teléfono solo las manda si vienen en `can` (desde 0.4.2; Stremio, desde 0.5.1). Con `app`: 1 nunca se toca el general: si delante no hay un reproductor, vale el reproductor o navegador que suene de fondo, y el PC contesta con `volume` (desde 0.5.1) |
 | `sound` | `a`: `output` con `d`, la salida de sonido a la que pasar; `level` con `v`, el volumen general de 0 a 100; o `mute` con `on`, 1 o 0 (desde 0.5.0) |
 | `power` | `a`: `lock`, `screen`, `sleep`, `restart`, `shutdown` o `signout` (desde 0.3.0) |
+| `signin` | `text`: la contraseña o el PIN de Windows. El PC la escribe, pulsa Intro y contesta con `signin` (desde 0.9.0) |
 | `ping` | `n` |
 
 | Del PC | Campos |
@@ -58,8 +59,21 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version"}`. El `hel
 | `media` | `app` (`stremio`, `youtube`, `netflix`, `vlc`, `spotify` o vacío), `name`, `can`: acciones que entiende, `title` y `artist` si se saben. Es el reproductor de delante o, desde 0.7.1, el que tenga un video detrás o en otra pantalla. También va en el `hello` (desde 0.4.0) |
 | `volume` | Respuesta a `media` con `app`: 1. `name`: programa al que se le cambió el volumen, o `null` si no suena ninguno; `level`, de 0 a 100, y `muted` (desde 0.5.1) |
 | `sound` | `outputs`: salidas conectadas, con `id`, `name`, `device` (el aparato) y `kind` (`screen`, `headphones`, `speakers` o `digital`); `now`: la que está en uso; `level` y `muted`. Se manda al cambiar algo y también va en el `hello`, donde es `null` si Windows no responde (desde 0.5.0) |
+| `lock` | `on`: el PC pide la contraseña de Windows; `type`: se puede escribir desde el teléfono (desde 0.9.0) |
+| `signin` | `why`: `null` si Windows dejó entrar; si no, `wrong` (sigue bloqueado), `field` (no se encontró el cuadro de la contraseña), `open` (ya no hacía falta) o `busy` (aún se está escribiendo otra) (desde 0.9.0) |
+| `latest` | `v`: la última versión de Orbe publicada, si es más nueva que la del PC. El teléfono no pregunta a Internet (desde 0.9.0) |
 
 Si el PC no recibe nada en 12 segundos, cierra la sesión y suelta lo que estuviera pulsado.
+
+## Pantalla de la contraseña (desde 0.9.0)
+
+Un programa normal no puede tocar la pantalla de la contraseña, y Orbe no se abre hasta que alguien entra. Si se activa en la ventana del PC, un servicio de Windows abre otro Orbe en esa pantalla mientras se pide la contraseña. Usa **el mismo puerto y la misma identidad**: al bloquear o desbloquear se corta la conexión y el teléfono vuelve a conectar como siempre.
+
+Ahí `lock` llega como `{"on":true,"type":true}` y solo se atiende a `btn`, `ptr`, `key`, `text`, `jump`, `ping`, `signin`, `screen` (`look`, `on` y `off`) y `power` (`screen`, `sleep`, `restart` y `shutdown`). Emparejar y las conexiones de archivos se rechazan con `locked`; una copia que ya estuviera en marcha sigue.
+
+La contraseña solo se escribe si Windows la sigue pidiendo, si lo que se ve es su pantalla y si el cursor no está en un cuadro que no sea de contraseña. No se guarda ni se anota. Con el PC abierto, `signin` no escribe nada.
+
+Para reconocer a los teléfonos antes de que nadie entre, el servicio lee `inicio.bin`, en la carpeta de datos de Orbe: la identidad del PC y los SHA-256 de `secret`, cifrados con DPAPI para ese PC. Solo existe con esta opción activada.
 
 ## Archivos (TCP con TLS, desde 0.7.0)
 

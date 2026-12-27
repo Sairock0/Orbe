@@ -220,4 +220,20 @@
     <string name="copying_to_phone">Copiando al teléfono</string>
     <string name="copying_to_pc">Copiando al PC</string>
     <string name="close">Cerrar</string>
+    <string name="licenses">Licencias</string>
+    <string name="locked">Bloqueado</string>
+    <string name="locked_notice">El PC está bloqueado. Para escribir la contraseña desde aquí, abre Orbe en el PC, instálalo y marca “Escribir la contraseña de Windows desde el teléfono”.</string>
+    <string name="signin_title">El PC pide la contraseña</string>
+    <string name="signin_hint">Contraseña o PIN de Windows</string>
+    <string name="signin_enter">Entrar</string>
+    <string name="signin_entering">Entrando…</string>
+    <string name="signin_show">Ver la contraseña</string>
+    <string name="signin_hide">Ocultar la contraseña</string>
+    <string name="signin_help">Orbe la escribe en el PC y la olvida: no se guarda en ningún sitio.</string>
+    <string name="signin_wrong">Windows no ha dejado entrar. Revisa la contraseña y prueba otra vez.</string>
+    <string name="signin_field">No encuentro el cuadro de la contraseña en el PC. Usa el panel para llegar a él y prueba otra vez.</string>
+    <string name="signin_pad_hint">El ratón también funciona aquí</string>
+    <string name="error_locked">El PC está bloqueado. Entra en Windows y reinténtalo.</string>
+    <string name="new_version">Orbe %1$s está disponible</string>
+    <string name="download">Descargar</string>
 </resources>

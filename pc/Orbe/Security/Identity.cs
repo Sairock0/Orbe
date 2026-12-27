@@ -26,6 +26,19 @@ public static class Identity
         return Open(pfx);
     }
 
+    /// <summary>El certificado con su clave, tal cual. Null si aún no hay o no es de esta cuenta.</summary>
+    internal static byte[]? ReadPfx(string directory)
+    {
+        try
+        {
+            return ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(directory, "identidad.bin")), null, DataProtectionScope.CurrentUser);
+        }
+        catch (Exception e) when (e is IOException or CryptographicException)
+        {
+            return null;
+        }
+    }
+
     public static string Fingerprint(X509Certificate2 certificate) => AppConfig.Encode(SHA256.HashData(certificate.RawData));
 
     internal static byte[] Create()

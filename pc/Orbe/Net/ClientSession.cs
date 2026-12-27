@@ -16,7 +16,8 @@ using Orbe.Security;
 namespace Orbe.Net;
 
 /// <summary>Un teléfono conectado, desde el saludo hasta que se va.</summary>
-internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certificate2 certificate) : IDisposable
+/// <param name="known">Se identificó. False: ya hay demasiados conectados.</param>
+internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certificate2 certificate, Func<bool> known) : IDisposable
 {
     public const int ProtocolVersion = 1;
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10), IdleTimeout = TimeSpan.FromSeconds(12);
@@ -58,6 +59,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 await tls.ShutdownAsync();
                 return;
             }
+            if (!known()) return;
             hello = reply;
             files = first.Text("t") == "files";
         }
@@ -104,6 +106,9 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
         if (m.Int("v") != ProtocolVersion) return Deny("version");
         var id = m.Text("id") ?? "";
         if (id.Length is < 8 or > 64) return Deny("unknown");
+        // En la pantalla de inicio de Windows solo entran teléfonos ya emparejados, y solo a ratón y teclado.
+        var signIn = server.SignIn is not null;
+        if (signIn && m.Text("t") is "pair" or "files") return Deny("locked");
 
         string? secret = null;
         switch (m.Text("t"))
@@ -124,7 +129,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 return Deny("unknown");
         }
 
-        var media = server.Media.Read();
+        var media = signIn ? null : server.Media.Read();
         DeviceId = id;
         Outcome = secret is null ? "conectado" : "emparejado";
         return (true, new JsonObject
@@ -132,15 +137,17 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             ["t"] = "hello",
             ["v"] = ProtocolVersion,
             ["secret"] = secret,
-            ["pc"] = new JsonObject { ["id"] = server.Config.PcId, ["name"] = AppConfig.PcName },
+            ["pc"] = new JsonObject { ["id"] = server.Config.PcId, ["name"] = AppConfig.PcName, ["version"] = Upgrade.Mine.ToString(3) },
             ["udp"] = new JsonObject { ["sid"] = Id.ToString("x16"), ["key"] = AppConfig.Encode(_key) },
             ["displays"] = server.DisplaysJson(),
             ["disabled"] = server.DisabledJson(),
             ["cursor"] = server.Input.CurrentDisplay?.Id,
-            ["media"] = media.ToJson(),
-            ["time"] = MediaTime.ToJson(media.Time),
-            ["sound"] = server.SoundJson(),
-            ["files"] = 1,
+            ["media"] = media?.ToJson(),
+            ["time"] = media is null ? null : MediaTime.ToJson(media.Time),
+            ["sound"] = signIn ? null : server.SoundJson(),
+            ["files"] = signIn ? 0 : 1,
+            ["lock"] = server.LockJson(),
+            ["latest"] = server.Latest,
             ["wake"] = (tcp.Client.LocalEndPoint as IPEndPoint)?.Address is { } local ? WakeInfo.For(local) : null
         });
     }
@@ -150,8 +157,12 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
         // Los clics llevan el total de movimiento: así nunca se hace clic antes de que llegue el puntero.
         if (m["s"] is not null) _input.ApplyTotals(m.Seq("s"), m.Int("x"), m.Int("y"), m.Int("wx"), m.Int("wy"));
 
+        if (server.SignIn is not null && !AtSignIn(m)) return;
         switch (m.Text("t"))
         {
+            case "signin":
+                SignIn(m.Text("text"));
+                break;
             case "ping":
                 Send(new JsonObject { ["t"] = "pong", ["n"] = m.Int("n"), ["u"] = Volatile.Read(ref _udpSeq) });
                 break;
@@ -230,6 +241,34 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 break;
         }
     }
+
+    /// <summary>Lo que se atiende mientras Windows pide la contraseña: lo mismo que puede hacer quien esté sentado delante.</summary>
+    private static bool AtSignIn(JsonObject m) => m.Text("t") switch
+    {
+        "ping" or "btn" or "key" or "text" or "jump" or "screen" or "signin" => true,
+        "power" => m.Text("a") is "screen" or "sleep" or "restart" or "shutdown",
+        _ => false
+    };
+
+    /// <summary>
+    /// Escribe la contraseña y contesta solo si no se pudo: al entrar, la conexión se corta y el teléfono vuelve con el Orbe de siempre.
+    /// Con el PC abierto no se hace nada: iría a parar al programa que esté delante.
+    /// </summary>
+    private void SignIn(string? password) => _ = Task.Run(async () =>
+    {
+        var why = "open";
+        try
+        {
+            if (server.SignIn is { } typer && password is { Length: > 0 and <= 256 } && !password.Any(char.IsControl)) why = await typer.TypeAsync(password);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"contraseña: {e.GetType().Name}"); // Sin el mensaje, por si llevara algo.
+            why = "field";
+        }
+        Log.Write($"Contraseña desde el teléfono: {why ?? "entró"}");
+        Send(new JsonObject { ["t"] = "signin", ["why"] = why });
+    });
 
     private static List<ushort> Modifiers(JsonObject m) => m["m"] is not JsonArray list ? [] :
         [.. list.Select(n => n is JsonValue v && v.TryGetValue(out string? s) ? s : null)

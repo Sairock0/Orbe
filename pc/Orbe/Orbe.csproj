@@ -35,6 +35,7 @@
     <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="2097152" />
     <Using Include="System.IO" />
     <Resource Include="Assets\orbe.ico" />
+    <EmbeddedResource Include="Assets\licencias.txt" LogicalName="licencias.txt" />
     <PackageReference Include="QRCoder" Version="1.8.0" />
     <InternalsVisibleTo Include="Orbe.Tests" />
   </ItemGroup>

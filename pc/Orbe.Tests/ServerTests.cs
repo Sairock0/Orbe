@@ -53,6 +53,57 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public async Task Un_extrano_no_ocupa_el_sitio_de_todos()
+    {
+        using var phone = Phone();
+        await phone.PairAsync();
+        var strangers = new List<System.Net.Sockets.TcpClient>();
+        try
+        {
+            // Conexiones que no dicen nada: a partir de unas pocas por dirección, se cierran nada más llegar.
+            for (var i = 0; i < 40; i++)
+            {
+                var one = new System.Net.Sockets.TcpClient();
+                await one.ConnectAsync(IPAddress.Loopback, _server.Port);
+                strangers.Add(one);
+            }
+            async Task<bool> Closed(System.Net.Sockets.TcpClient c)
+            {
+                try
+                {
+                    using var limit = new CancellationTokenSource(700);
+                    return await c.GetStream().ReadAsync(new byte[1], limit.Token) == 0;
+                }
+                catch (OperationCanceledException)
+                {
+                    return false;
+                }
+                catch (IOException)
+                {
+                    return true;
+                }
+            }
+            var closed = await Task.WhenAll(strangers.Select(Closed));
+            Assert.Equal(OrbeServer.MaxStrangers, closed.Count(c => !c));
+            await phone.SendAsync(new() { ["t"] = "ping", ["n"] = 5 });
+            Assert.Equal(5, (int)(await phone.ReadUntilAsync("pong"))["n"]!); // El que ya estaba ni se entera.
+        }
+        finally
+        {
+            foreach (var one in strangers) one.Dispose();
+        }
+        using var later = Phone();
+        await Until(() => true);
+        Assert.Equal("hello", (string?)(await Retry(later))!["t"]); // Y al irse, el sitio queda libre.
+    }
+
+    private async Task<System.Text.Json.Nodes.JsonObject?> Retry(TestPhone phone)
+    {
+        await Task.Delay(300);
+        return await phone.PairAsync();
+    }
+
+    [Fact]
     public async Task El_codigo_QR_solo_vale_una_vez()
     {
         using var first = Phone();
@@ -386,6 +437,31 @@ public sealed class ServerTests : IDisposable
         (list, _) = await Order("enable", "tv");
         Assert.Equal("side", Ids(list["disabled"]));
         Assert.False((await Order("explotar", "tv", lists: false)).Ok);
+    }
+
+    [Fact]
+    public async Task Si_el_telefono_desperto_al_PC_se_enciende_la_pantalla()
+    {
+        _sink.WokeAlone = true;
+        await Task.Delay(700);
+        Assert.Empty(_sink.Log); // Sin teléfono (una alarma de Windows, por ejemplo) se queda a oscuras.
+
+        using var phone = Phone();
+        await phone.PairAsync();
+        await Until(() => _sink.Log.Length == 1);
+        Assert.Equal(["awaken"], _sink.Log);
+        await Task.Delay(700);
+        Assert.Single(_sink.Log); // Se repite cada cierto tiempo, no sin parar.
+    }
+
+    [Fact]
+    public async Task Con_el_PC_en_uso_conectar_no_enciende_nada()
+    {
+        using var phone = Phone();
+        await phone.PairAsync();
+        await Until(() => _server.IsConnected(phone.Id));
+        await Task.Delay(700);
+        Assert.Empty(_sink.Log); // Tras "Apagar todas", abrir la app no enciende las pantallas.
     }
 
     [Fact]

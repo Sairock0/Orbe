@@ -59,6 +59,14 @@ public sealed class DisplayMap : IDisplayMap
         Changed?.Invoke();
     }
 
+    /// <summary>Para quien no recibe los avisos de Windows y tiene que mirar cada cierto tiempo.</summary>
+    public void RefreshIfChanged()
+    {
+        var (all, disabled) = (_all, _disabled);
+        Read();
+        if (!all.SequenceEqual(_all) || !disabled.SequenceEqual(_disabled)) Changed?.Invoke();
+    }
+
     public bool Look()
     {
         lock (_ordering)
