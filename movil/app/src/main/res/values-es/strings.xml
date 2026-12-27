@@ -108,7 +108,7 @@
     <string name="power_body">Se cerrarán los programas abiertos. Si alguno tiene algo sin guardar, Windows te preguntará en el PC.</string>
     <string name="wake">Encender %1$s</string>
     <string name="waking">Encendiendo %1$s…</string>
-    <string name="waking_body">Puede tardar un minuto. Orbe debe abrirse al iniciar Windows.</string>
+    <string name="waking_body">Puede tardar un par de minutos; si lo acabas de apagar, Orbe sigue intentándolo hasta que termine.\n\nEl PC debe tener corriente: si usas una regleta, déjala encendida. Orbe debe abrirse al iniciar Windows.</string>
     <string name="power_confirm_yes">Sí</string>
     <string name="tab_media">Multimedia</string>
     <string name="media_any">Multimedia</string>

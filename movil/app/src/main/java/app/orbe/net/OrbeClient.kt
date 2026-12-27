@@ -264,7 +264,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
                 failures++
                 // Un PC que arranca tarda en tener Orbe abierto: hasta unos tres minutos.
                 if (failures >= if (wasOnline) 20 else if (waking) 60 else 2) return publish(Link.Failed(pc.name, Failure.Unreachable))
-                if (waking && !wasOnline && failures % 8 == 0) sendWake()
+                // En cada intento: un PC que aún se está apagando no hace caso a la orden, y así la recibe en cuanto termina.
+                if (waking && !wasOnline) sendWake()
                 publish(Link.Connecting(pc.name, again = again || wasOnline, waking = waking && !wasOnline))
                 delay((250L * failures).coerceAtMost(3000))
             }

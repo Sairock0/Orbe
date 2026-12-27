@@ -64,7 +64,7 @@ public partial class MainWindow : Window
         FirewallAllow.Content = Texts.FirewallAllow;
         FirewallSkip.Content = Texts.FirewallSkip;
         LanguageButton.Content = Texts.OtherLanguage;
-        LicensesButton.Content = Texts.Licenses;
+        LicensesButton.Content = $"Orbe {Upgrade.Mine.ToString(3)} · {Texts.Licenses}"; // Igual que en los ajustes del teléfono.
         InstallTitle.Text = Texts.InstallTitle(Installer.Exists);
         InstallHelp.Text = Texts.InstallHelp;
         InstallButton.Content = Texts.Install(Installer.Exists);

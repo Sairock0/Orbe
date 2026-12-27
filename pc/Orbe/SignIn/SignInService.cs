@@ -78,7 +78,8 @@ internal static class SignInService
         if (WindowsSession.Console is not { } session) return;
         var (open, fresh, welcome) = watch.Look(session, WindowsSession.Look(session));
         if (!open) screen.CloseSoon(); // Se cierra solo al ver que ya entró alguien; esto es por si no lo hiciera.
-        else if (!screen.Alive) screen.Start(session, $"{SignInScreen.Argument} {Common}{(fresh ? $" {SignInScreen.FreshArgument}" : "")}");
+        else if (screen.Alive) screen.Keep();
+        else screen.Start(session, $"{SignInScreen.Argument} {Common}{(fresh ? $" {SignInScreen.FreshArgument}" : "")}");
         if (welcome) Welcome(session);
     }
 
@@ -165,6 +166,9 @@ internal static class SignInService
                 CloseHandle(mine);
             }
         }
+
+        /// <summary>Vuelve a hacer falta: Windows, al arrancar, a veces entra y bloquea enseguida él solo.</summary>
+        public void Keep() => _closeAt = 0;
 
         public void CloseSoon()
         {

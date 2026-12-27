@@ -80,6 +80,7 @@ Con el PC apagado o suspendido, en la lista de PC aparece ⏻ para encenderlo. P
 3. En el PC, marcar **Abrir Orbe al iniciar Windows**. Si Windows pide contraseña al arrancar, mira el apartado siguiente.
 4. Si no enciende tras apagarlo: en el administrador de dispositivos, la tarjeta de red debe tener activado
    **Wake on Magic Packet**, y en la BIOS, **Wake on LAN** (a veces se llama "Power On by PCI-E").
+5. No le cortes la corriente (regleta o interruptor de la fuente): la tarjeta de red la necesita para oír al teléfono.
 
 ## Escribir la contraseña de Windows desde el teléfono
 
@@ -222,6 +223,7 @@ When the PC is off or asleep, a ⏻ appears next to it in the PC list to turn it
 3. On the PC, check **Open Orbe when Windows starts**. If Windows asks for a password at startup, see the next section.
 4. If it doesn't turn on after shutting down: in Device Manager, the network card must have
    **Wake on Magic Packet** enabled, and in the BIOS, **Wake on LAN** (sometimes called "Power On by PCI-E").
+5. Don't cut its power (power strip or power supply switch): the network card needs it to hear the phone.
 
 ## Type the Windows password from your phone
 
