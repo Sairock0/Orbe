@@ -1,0 +1,10 @@
+name: Idea / Feature request
+description: Algo que te gustaría que Orbe hiciera. / Something you'd like Orbe to do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Qué te gustaría y para qué / What you'd like and what for
+    validations:
+      required: true

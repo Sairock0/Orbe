@@ -1,0 +1,32 @@
+name: Algo no funciona / Something doesn't work
+description: Cuenta qué falla. Puedes escribir en español o en inglés. / Tell us what fails, in Spanish or English.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasa y cómo se repite / What happens and how to reproduce it
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Orbe / Orbe version
+      placeholder: "0.8.0"
+    validations:
+      required: true
+  - type: input
+    id: systems
+    attributes:
+      label: Windows y Android / Windows and Android versions
+      placeholder: Windows 11, Android 14
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Registro / Log
+      description: |
+        Opcional: el final de `%APPDATA%\Orbe\registro.txt`. Hasta la versión 0.8.0 incluye direcciones de tu red local; bórralas si no quieres que se vean.
+        Optional: the end of `%APPDATA%\Orbe\registro.txt`. Up to version 0.8.0 it includes addresses from your local network; delete them if you don't want them seen.
+      render: text

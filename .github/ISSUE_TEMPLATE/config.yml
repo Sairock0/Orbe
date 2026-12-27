@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Fallo de seguridad / Security vulnerability
+    url: https://github.com/Sairock0/Orbe/security/advisories/new
+    about: Avísalo en privado, no aquí. / Please report it privately, not here.

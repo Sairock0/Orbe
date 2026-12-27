@@ -6,6 +6,8 @@ Tu teléfono Android como ratón, teclado y mando a distancia de tu PC con Windo
 
 Las dos apps están en español y en inglés.
 
+<img src="fastlane/metadata/android/es-ES/images/phoneScreenshots/1.png" width="220" alt="Navegación"> <img src="fastlane/metadata/android/es-ES/images/phoneScreenshots/2.png" width="220" alt="Multimedia"> <img src="fastlane/metadata/android/es-ES/images/phoneScreenshots/3.png" width="220" alt="Teclado">
+
 ## Instalar
 
 **En el PC (Windows 10 u 11 de 64 bits)**
@@ -93,7 +95,7 @@ Con el PC apagado o suspendido, en la lista de PC aparece ⏻ para encenderlo. P
 - Un teléfono emparejado puede ver y copiar los archivos a los que llega tu usuario de Windows. Empareja solo teléfonos de confianza.
 - Puedes quitar un teléfono cuando quieras desde la ventana del PC.
 
-Los detalles están en [docs/PROTOCOLO.md](docs/PROTOCOLO.md).
+Los detalles están en [docs/PROTOCOLO.md](docs/PROTOCOLO.md). En [SECURITY.md](SECURITY.md) se explica cómo avisar en privado de un fallo de seguridad y cómo comprobar una descarga.
 
 ## Compilar
 
@@ -112,7 +114,7 @@ Hacen falta el SDK de .NET 10, un JDK 21 y el SDK de Android 36.
 
 ## Licencia
 
-[GPL-3.0-or-later](LICENSE). Usa [QRCoder](https://github.com/codebude/QRCoder) (MIT), [ZXing](https://github.com/zxing/zxing), [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) y Jetpack Compose (Apache 2.0).
+[GPL-3.0-or-later](LICENSE). El programa de Windows incluye .NET y [QRCoder](https://github.com/codebude/QRCoder) ([sus licencias](pc/Orbe/Assets/licencias.txt)); la app de Android, Jetpack Compose, Kotlin, [ZXing](https://github.com/zxing/zxing) y [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) ([sus licencias](movil/app/src/main/res/raw/licencias.txt)).
 
 ---
 
@@ -125,6 +127,8 @@ Hacen falta el SDK de .NET 10, un JDK 21 y el SDK de Android 36.
 Your Android phone as a mouse, keyboard and remote control for your Windows PC, over Wi-Fi. Free, no ads, no accounts and no servers: everything stays inside your home.
 
 Both apps are available in English and Spanish.
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="220" alt="Navigation"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="220" alt="Media"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="220" alt="Keyboard">
 
 ## Install
 
@@ -213,7 +217,7 @@ When the PC is off or asleep, a ⏻ appears next to it in the PC list to turn it
 - A paired phone can see and copy the files your Windows user has access to. Only pair phones you trust.
 - You can remove a phone at any time from the PC window.
 
-The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md). [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately and how to check a download.
 
 ## Build
 
@@ -232,4 +236,4 @@ You need the .NET 10 SDK, JDK 21 and Android SDK 36.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE). Uses [QRCoder](https://github.com/codebude/QRCoder) (MIT), [ZXing](https://github.com/zxing/zxing), [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) and Jetpack Compose (Apache 2.0).
+[GPL-3.0-or-later](LICENSE). The Windows program includes .NET and [QRCoder](https://github.com/codebude/QRCoder) ([their licenses](pc/Orbe/Assets/licencias.txt)); the Android app, Jetpack Compose, Kotlin, [ZXing](https://github.com/zxing/zxing) and [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) ([their licenses](movil/app/src/main/res/raw/licencias.txt)).
