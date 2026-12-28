@@ -106,9 +106,8 @@
     <string name="power_question_shutdown">¿Apagar %1$s?</string>
     <string name="power_question_signout">¿Cerrar la sesión de %1$s?</string>
     <string name="power_body">Se cerrarán los programas abiertos. Si alguno tiene algo sin guardar, Windows te preguntará en el PC.</string>
-    <string name="wake">Encender %1$s</string>
-    <string name="waking">Encendiendo %1$s…</string>
-    <string name="waking_body">Puede tardar un par de minutos; si lo acabas de apagar, Orbe sigue intentándolo hasta que termine.\n\nEl PC debe tener corriente: si usas una regleta, déjala encendida. Orbe debe abrirse al iniciar Windows.</string>
+    <string name="restarting">Reiniciando %1$s…</string>
+    <string name="restarting_body">Puede tardar un par de minutos. Orbe debe abrirse al iniciar Windows.</string>
     <string name="power_confirm_yes">Sí</string>
     <string name="tab_media">Multimedia</string>
     <string name="media_any">Multimedia</string>
@@ -236,4 +235,21 @@
     <string name="error_locked">El PC está bloqueado. Entra en Windows y reinténtalo.</string>
     <string name="new_version">Orbe %1$s está disponible</string>
     <string name="download">Descargar</string>
+
+    <!-- Ver la pantalla del PC -->
+    <string name="tab_screen">Ver la pantalla</string>
+    <string name="view_description">Imagen de la pantalla del PC: toca para hacer clic</string>
+    <string name="view_full">Pantalla completa</string>
+    <string name="view_full_short">Ver en grande</string>
+    <string name="view_keyboard_close">Cerrar el teclado</string>
+    <string name="view_full_exit">Salir de pantalla completa</string>
+    <string name="view_connecting">Conectando con la pantalla…</string>
+    <string name="view_waiting">Windows no deja ver esto ahora. Suele ser un aviso que pide permiso en el PC.</string>
+    <string name="view_unsupported">Este PC no puede enviar su pantalla.</string>
+    <string name="view_failed">No se pudo ver la pantalla. Cambia de pestaña y vuelve para intentarlo otra vez.</string>
+    <string name="view_old_pc">Para ver la pantalla hace falta Orbe 0.10.0 o posterior en el PC.</string>
+    <string name="view_hint_tap">Toca la imagen para hacer clic</string>
+    <string name="view_hint_hold">Mantén el dedo: clic derecho o arrastrar</string>
+    <string name="view_hint_pinch">Dos dedos: ampliar o desplazar</string>
+    <string name="view_hint_pad">Aquí abajo, el panel del ratón</string>
 </resources>

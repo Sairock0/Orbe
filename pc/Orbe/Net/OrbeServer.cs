@@ -12,6 +12,7 @@ using Orbe.Media;
 using Orbe.Platform;
 using Orbe.Security;
 using Orbe.SignIn;
+using Orbe.View;
 
 namespace Orbe.Net;
 
@@ -23,7 +24,7 @@ public sealed class OrbeServer : IDisposable
     /// <summary>De una misma dirección solo pueden estar sin identificarse unas pocas a la vez: un extraño en la red no deja sin sitio a los teléfonos.</summary>
     internal const int MaxStrangers = 4;
 
-    private readonly ConcurrentDictionary<ulong, ClientSession> _sessions = new(), _fileSessions = new();
+    private readonly ConcurrentDictionary<ulong, ClientSession> _sessions = new(), _fileSessions = new(), _viewSessions = new();
     private readonly Dictionary<IPAddress, int> _strangers = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly X509Certificate2 _certificate;
@@ -43,13 +44,15 @@ public sealed class OrbeServer : IDisposable
     private volatile string? _latest;
 
     public OrbeServer(AppConfig config, X509Certificate2 certificate, IInputSink input, IDisplayMap displays, int port = DefaultPort, IPAddress? bind = null,
-        IMediaWatcher? media = null, IAudioOutputs? sound = null, Func<string, Task<bool>>? open = null, PasswordTyper? signIn = null)
+        IMediaWatcher? media = null, IAudioOutputs? sound = null, Func<string, Task<bool>>? open = null, PasswordTyper? signIn = null,
+        Func<ViewRequest, IViewer>? view = null)
     {
         SignIn = signIn;
         (Config, _certificate, Input, Displays) = (config, certificate, input, displays);
         Media = media ?? new MediaWatcher();
         Sound = sound ?? new AudioOutputs();
         OpenFile = open ?? FileOpener.OpenAsync;
+        OpenViewer = view ?? (request => new ViewProcess(request));
         _ = AppConfig.TryDecode(config.PcId, out _pcId);
         _tcp = new TcpListener(bind ?? IPAddress.Any, port);
         _tcp.Start();
@@ -68,6 +71,7 @@ public sealed class OrbeServer : IDisposable
     internal IMediaWatcher Media { get; }
     internal IAudioOutputs Sound { get; }
     internal Func<string, Task<bool>> OpenFile { get; }
+    internal Func<ViewRequest, IViewer> OpenViewer { get; }
 
     /// <summary>Solo en la pantalla de inicio de Windows: quien escribe la contraseña. Ahí el teléfono puede hacer mucho menos.</summary>
     internal PasswordTyper? SignIn { get; }
@@ -100,7 +104,7 @@ public sealed class OrbeServer : IDisposable
     {
         _handedOver = true;
         StopListening();
-        foreach (var s in _sessions.Values) s.Dispose();
+        foreach (var s in _sessions.Values.Concat(_viewSessions.Values)) s.Dispose();
     }
 
     /// <summary>El PC se bloqueó o se desbloqueó y nadie más puede atender al teléfono: por lo menos, que lo sepa.</summary>
@@ -138,7 +142,7 @@ public sealed class OrbeServer : IDisposable
     public void Forget(string deviceId)
     {
         Config.Remove(deviceId);
-        foreach (var s in _sessions.Values.Concat(_fileSessions.Values).Where(s => s.DeviceId == deviceId)) s.Dispose();
+        foreach (var s in _sessions.Values.Concat(_fileSessions.Values).Concat(_viewSessions.Values).Where(s => s.DeviceId == deviceId)) s.Dispose();
         Changed?.Invoke();
     }
 
@@ -217,6 +221,7 @@ public sealed class OrbeServer : IDisposable
             if (known) Interlocked.Decrement(ref _connections);
             else Leave(from);
             if (session is not null) _fileSessions.TryRemove(session.Id, out _);
+            if (session is not null) _viewSessions.TryRemove(session.Id, out _);
             if (session is not null && _sessions.TryRemove(session.Id, out _)) Changed?.Invoke();
         }
     }
@@ -234,6 +239,14 @@ public sealed class OrbeServer : IDisposable
 
     /// <summary>Una conexión de archivos no cuenta como "conectado", pero se corta igual al quitar el teléfono.</summary>
     internal void RegisterFiles(ClientSession session) => _fileSessions[session.Id] = session;
+
+    /// <summary>Cada teléfono mira una sola vez: si abre otra, la anterior se quedó colgada.</summary>
+    internal void RegisterView(ClientSession session)
+    {
+        foreach (var old in _viewSessions.Values.Where(s => s.DeviceId == session.DeviceId)) old.Dispose();
+        _viewSessions[session.Id] = session;
+        if (_handedOver) session.Dispose();
+    }
 
     private void ReceiveUdp()
     {
@@ -396,7 +409,7 @@ public sealed class OrbeServer : IDisposable
     }
 
     /// <summary>
-    /// Si el teléfono despertó al PC, enciende la pantalla y no lo deja dormirse mientras siga conectado. En cuanto alguien usa
+    /// Si el PC despertó sin nadie delante, enciende la pantalla y no lo deja dormirse mientras siga conectado un teléfono. En cuanto alguien usa
     /// el PC manda Windows otra vez. Con "Apagar todas" no hace nada: ahí el PC no estaba dormido.
     /// </summary>
     private void KeepAwake()
@@ -405,7 +418,7 @@ public sealed class OrbeServer : IDisposable
         var last = Volatile.Read(ref _awakenAt);
         var now = Environment.TickCount64;
         if (last != 0 && now - last < 20_000) return;
-        if (last == 0) Log.Write("El PC despertó por la red: se enciende la pantalla");
+        if (last == 0) Log.Write("El PC despertó sin nadie delante: se enciende la pantalla");
         Volatile.Write(ref _awakenAt, now);
         Input.Awaken();
     }

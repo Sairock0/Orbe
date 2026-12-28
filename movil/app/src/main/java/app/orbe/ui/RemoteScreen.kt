@@ -56,7 +56,7 @@ import app.orbe.R
 import app.orbe.input.TouchpadView
 import app.orbe.net.Pc
 
-private enum class Tab { Control, Media, Keyboard, Files, Settings }
+private enum class Tab { Control, Media, Keyboard, Screen, Files, Settings }
 
 @Composable
 fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
@@ -64,31 +64,38 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
     val lock by model.client.lock.collectAsStateWithLifecycle()
     val latest by model.client.latest.collectAsStateWithLifecycle()
     val signIn = lock?.let { it.on && it.canType } == true
+    var full by rememberSaveable { mutableStateOf(false) }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    val screen = tab == Tab.Screen && !signIn
+    val alone = screen && full // Solo la imagen del PC, sin nada alrededor.
     BackHandler(tab != Tab.Control && !signIn) { tab = Tab.Control }
 
-    // Solo la pestaña de teclado deja sitio al teclado de Android: en versiones antiguas el sistema no avisa al cerrarlo.
+    // Solo donde se escribe se deja sitio al teclado de Android: en versiones antiguas el sistema no avisa al cerrarlo.
     val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(if (tab == Tab.Keyboard || signIn) edges.union(WindowInsets.ime) else edges)) {
+    val writing = tab == Tab.Keyboard || signIn || screen && typing
+    val around = if (alone) WindowInsets(0) else edges
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (alone) Color.Black else Tone.Back).windowInsetsPadding(if (writing) around.union(WindowInsets.ime) else around)) {
         val wide = maxWidth > maxHeight && maxWidth >= 480.dp || maxWidth >= 600.dp
         val tight = wide && maxWidth < 720.dp
-        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TopBar(model, pc, reconnecting, tight, locked = lock?.on == true, signIn) {
+        Column(Modifier.fillMaxSize().padding(if (alone) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!alone) TopBar(model, pc, reconnecting, tight, locked = lock?.on == true, signIn) {
                 if (signIn) Unit // Mientras Windows pide la contraseña no hay programas que manejar.
                 else if (tight) Row { Tabs(tab, latest != null, Modifier, PaddingValues(10.dp)) { tab = it } }
                 else if (wide) Tabs(tab, latest != null, Modifier) { tab = it }
             }
-            if (lock?.on == true && !signIn) LockedNotice()
+            if (lock?.on == true && !signIn && !alone) LockedNotice()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (signIn) SignInPanel(model, wide)
                 else when (tab) {
                     Tab.Control -> NavigationTab(model, wide)
                     Tab.Media -> MediaTab(model, wide)
                     Tab.Keyboard -> KeyboardTab(model, Modifier.fillMaxSize(), wide)
+                    Tab.Screen -> ScreenTab(model, pc, !reconnecting, wide, full, { full = it }, typing) { typing = it }
                     Tab.Files -> FilesTab(model, pc)
                     Tab.Settings -> SettingsTab(model)
                 }
             }
-            if (!wide && !signIn) Row(Modifier.fillMaxWidth()) { Tabs(tab, latest != null, Modifier.weight(1f)) { tab = it } }
+            if (!wide && !signIn && !alone) Row(Modifier.fillMaxWidth()) { Tabs(tab, latest != null, Modifier.weight(1f)) { tab = it } }
         }
     }
 }
@@ -170,6 +177,7 @@ private fun Tabs(current: Tab, news: Boolean, each: Modifier, padding: PaddingVa
     Triple(Tab.Control, R.drawable.ic_pad, R.string.tab_control),
     Triple(Tab.Media, R.drawable.ic_media, R.string.tab_media),
     Triple(Tab.Keyboard, R.drawable.ic_keyboard, R.string.tab_keyboard),
+    Triple(Tab.Screen, R.drawable.ic_pc, R.string.tab_screen),
     Triple(Tab.Files, R.drawable.ic_folder, R.string.tab_files),
     Triple(Tab.Settings, R.drawable.ic_settings, R.string.tab_settings),
 ).forEach { (tab, icon, name) ->

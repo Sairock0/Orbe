@@ -416,7 +416,7 @@ private fun Action(icon: Int, name: Int, vibrate: Boolean, onPress: () -> Unit) 
     Key(onPress, Modifier.fillMaxWidth().heightIn(min = 54.dp), icon = icon, label = stringResource(name), iconSize = 22.dp, vibrate = vibrate)
 
 @Composable
-private fun Message(text: String) = Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
+internal fun Message(text: String) = Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
     Text(text, color = Tone.Soft, fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
 }
 

@@ -106,9 +106,8 @@
     <string name="power_question_shutdown">Shut down %1$s?</string>
     <string name="power_question_signout">Sign out of %1$s?</string>
     <string name="power_body">Open programs will close. If one has unsaved work, Windows will ask on the PC.</string>
-    <string name="wake">Turn on %1$s</string>
-    <string name="waking">Turning on %1$s…</string>
-    <string name="waking_body">It can take a couple of minutes; if you just shut it down, Orbe keeps trying until it finishes.\n\nThe PC must have power: if you use a power strip, leave it on. Orbe must start with Windows.</string>
+    <string name="restarting">Restarting %1$s…</string>
+    <string name="restarting_body">It can take a couple of minutes. Orbe must start with Windows.</string>
     <string name="power_confirm_yes">Yes</string>
     <string name="tab_media">Media</string>
     <string name="media_any">Media</string>
@@ -236,4 +235,21 @@
     <string name="error_locked">The PC is locked. Sign in to Windows and try again.</string>
     <string name="new_version">Orbe %1$s is available</string>
     <string name="download">Download</string>
+
+    <!-- Seeing the PC screen -->
+    <string name="tab_screen">See the screen</string>
+    <string name="view_description">Picture of the PC screen: tap to click</string>
+    <string name="view_full">Full screen</string>
+    <string name="view_full_short">Full screen</string>
+    <string name="view_keyboard_close">Close the keyboard</string>
+    <string name="view_full_exit">Exit full screen</string>
+    <string name="view_connecting">Connecting to the screen…</string>
+    <string name="view_waiting">Windows won\'t let this be seen right now. It is usually a prompt asking for permission on the PC.</string>
+    <string name="view_unsupported">This PC can\'t send its screen.</string>
+    <string name="view_failed">Couldn\'t see the screen. Switch tabs and come back to try again.</string>
+    <string name="view_old_pc">Seeing the screen needs Orbe 0.10.0 or later on the PC.</string>
+    <string name="view_hint_tap">Tap the picture to click</string>
+    <string name="view_hint_hold">Hold your finger: right click or drag</string>
+    <string name="view_hint_pinch">Two fingers: zoom or scroll</string>
+    <string name="view_hint_pad">Down here, the touchpad</string>
 </resources>

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
@@ -12,6 +11,7 @@ using Orbe.Input;
 using Orbe.Media;
 using Orbe.Platform;
 using Orbe.Security;
+using Orbe.View;
 
 namespace Orbe.Net;
 
@@ -41,7 +41,8 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
         tcp.NoDelay = true;
         await using var tls = new SslStream(tcp.GetStream(), leaveInnerStreamOpen: false);
         JsonObject hello;
-        bool files;
+        string? kind;
+        ViewRequest view;
         using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
             handshake.CancelAfter(HandshakeTimeout);
@@ -61,14 +62,22 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             }
             if (!known()) return;
             hello = reply;
-            files = first.Text("t") == "files";
+            kind = first.Text("t");
+            view = new(first.Text("d") is { Length: <= 64 } display ? display : "", first.Int("w"), first.Int("h"));
         }
 
-        if (files)
+        if (kind == "files")
         {
             server.RegisterFiles(this);
             await tls.WriteAsync(Frames.Encode(hello), stop);
             await new FileSession(tls, server.OpenFile).RunAsync(stop);
+            return;
+        }
+        if (kind == "view")
+        {
+            server.RegisterView(this);
+            await tls.WriteAsync(Frames.Encode(hello), stop);
+            await new ViewSession(tls, server.OpenViewer(view)).RunAsync(stop);
             return;
         }
 
@@ -108,7 +117,7 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
         if (id.Length is < 8 or > 64) return Deny("unknown");
         // En la pantalla de inicio de Windows solo entran teléfonos ya emparejados, y solo a ratón y teclado.
         var signIn = server.SignIn is not null;
-        if (signIn && m.Text("t") is "pair" or "files") return Deny("locked");
+        if (signIn && m.Text("t") is "pair" or "files" or "view") return Deny("locked");
 
         string? secret = null;
         switch (m.Text("t"))
@@ -125,6 +134,10 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
                 if (server.Config.Authenticate(id, m.Text("secret") ?? "") is null) return Deny("unknown");
                 (DeviceId, Outcome) = (id, "archivos");
                 return (true, new JsonObject { ["t"] = "files", ["v"] = ProtocolVersion });
+            case "view":
+                if (server.Config.Authenticate(id, m.Text("secret") ?? "") is null) return Deny("unknown");
+                (DeviceId, Outcome) = (id, "ver la pantalla");
+                return (true, new JsonObject { ["t"] = "view", ["v"] = ProtocolVersion });
             default:
                 return Deny("unknown");
         }
@@ -146,9 +159,9 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             ["time"] = media is null ? null : MediaTime.ToJson(media.Time),
             ["sound"] = signIn ? null : server.SoundJson(),
             ["files"] = signIn ? 0 : 1,
+            ["view"] = signIn ? 0 : 1,
             ["lock"] = server.LockJson(),
-            ["latest"] = server.Latest,
-            ["wake"] = (tcp.Client.LocalEndPoint as IPEndPoint)?.Address is { } local ? WakeInfo.For(local) : null
+            ["latest"] = server.Latest
         });
     }
 
@@ -238,6 +251,10 @@ internal sealed class ClientSession(OrbeServer server, TcpClient tcp, X509Certif
             case "jump":
                 var id = m.Text("d");
                 if (server.Displays.All.FirstOrDefault(d => d.Id == id) is { } display) _input.Jump(display);
+                break;
+            case "at": // Tocar sobre la imagen de la pantalla: el puntero va a ese punto, contado de 0 a 65535 a lo ancho y a lo alto.
+                var on = m.Text("d");
+                if (server.Displays.All.FirstOrDefault(d => d.Id == on) is { } seen) _input.Place(seen, m.Int("x"), m.Int("y"));
                 break;
         }
     }

@@ -17,10 +17,12 @@ public interface IInputSink
     /// <summary>Tecla que produce un carácter en la distribución activa, para atajos como Ctrl+C.</summary>
     (ushort Vk, bool Shift)? KeyFor(char c);
     void JumpTo(Display display);
+    /// <summary>Lleva el puntero a un punto exacto, en píxeles. Sin el aro que señala dónde cayó: quien lo pide lo está viendo.</summary>
+    void MoveTo(int x, int y);
     Display? CurrentDisplay { get; }
     /// <summary>Una de <see cref="Orbe.Platform.Power.Actions"/>.</summary>
     void Power(string action);
-    /// <summary>El PC despertó por la red y sigue con la pantalla apagada, sin nadie delante.</summary>
+    /// <summary>El PC despertó solo y sigue con la pantalla apagada, sin nadie delante.</summary>
     bool WokeAlone { get; }
     void Awaken();
 }
@@ -68,6 +70,13 @@ public sealed class WindowsInput(IDisplayMap displays) : IInputSink
         SignIn.InputDesktop.Attach();
         lock (_gate) MoveTo(displays.All, x, y);
         Jumped?.Invoke(x, y, display);
+    }
+
+    public void MoveTo(int x, int y)
+    {
+        _pointer.Reset();
+        SignIn.InputDesktop.Attach();
+        lock (_gate) MoveTo(displays.All, x, y);
     }
 
     private void MoveTo(IReadOnlyList<Display> all, int x, int y)

@@ -7,7 +7,6 @@ import java.io.DataInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.Socket
 import java.nio.ByteBuffer
 
 /** Un archivo o una carpeta del PC. [modified] en milisegundos. */
@@ -161,33 +160,13 @@ class FileLink(input: InputStream, private val output: OutputStream, private val
 
 /** Abre conexiones de archivos con un PC ya emparejado. */
 class FileLinks(context: Context) {
-    private val network = LocalNetwork(context)
-    private val store = PcStore(context)
+    private val links = SideLinks(context)
 
-    fun open(pc: Pc): FileLink = try {
-        dial(pc, pc.hosts.first(), pc.port)
-    } catch (e: IOException) {
-        if (e is Denied || e is IdentityMismatch) throw e
-        val (host, port) = network.find(pc.id, pc.port) ?: throw e // El router pudo darle otra dirección a media copia.
-        dial(pc, host, port)
-    }
-
-    private fun dial(pc: Pc, host: String, port: Int): FileLink {
-        var raw: Socket? = null
-        val socket = network.connect(host, port, pc.fingerprint, 3000) {
-            if (raw == null) raw = it
-            // Prioridad "de fondo": en el Wi-Fi, el movimiento del puntero pasa delante de los archivos.
-            runCatching { it.trafficClass = 0x20 }
-        }
-        val abort = { runCatching { raw?.close() }; Unit } // Cerrar TLS espera a que acabe la escritura en curso; esto, no.
-        try {
-            val link = FileLink(socket.inputStream, socket.outputStream, { runCatching { socket.close() } }, abort)
-            link.greet(store.deviceId, pc.secret)
-            socket.soTimeout = 35_000 // Un disco dormido tarda varios segundos en arrancar.
-            return link
-        } catch (e: Exception) {
-            abort()
-            throw e as? IOException ?: IOException(e)
-        }
+    // Prioridad "de fondo": en el Wi-Fi, el movimiento del puntero pasa delante de los archivos.
+    fun open(pc: Pc): FileLink = links.open(pc, trafficClass = 0x20) {
+        val link = FileLink(it.socket.inputStream, it.socket.outputStream, it::close, it::abort)
+        link.greet(links.device, pc.secret)
+        it.socket.soTimeout = 35_000 // Un disco dormido tarda varios segundos en arrancar.
+        link
     }
 }

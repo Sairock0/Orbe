@@ -34,8 +34,8 @@ enum class Failure { Unreachable, Token, Removed, Identity, Version }
 
 sealed interface Link {
     data object Idle : Link
-    /** [waking]: se acaba de pedir al PC que se encienda; se espera más antes de rendirse. */
-    data class Connecting(val name: String, val again: Boolean, val waking: Boolean = false) : Link
+    /** [restarting]: el PC se está reiniciando; se espera más antes de rendirse. */
+    data class Connecting(val name: String, val again: Boolean, val restarting: Boolean = false) : Link
     data class Online(val pc: Pc) : Link
     data class Failed(val name: String, val why: Failure) : Link
 }
@@ -59,6 +59,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
     private val _sound = MutableStateFlow<Sound?>(null)
     private val _progress = MutableStateFlow<Progress?>(null)
     private val _files = MutableStateFlow(false)
+    private val _view = MutableStateFlow(false)
     private val _programVolume = MutableSharedFlow<ProgramVolume>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val _screenReply = MutableSharedFlow<ScreenReply>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val _lock = MutableStateFlow<PcLock?>(null)
@@ -79,6 +80,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
     val progress: StateFlow<Progress?> = _progress.asStateFlow()
     /** El PC sabe enseñar sus archivos (desde 0.7.0). */
     val files: StateFlow<Boolean> = _files.asStateFlow()
+    /** El PC sabe enseñar su pantalla (desde 0.10.0). */
+    val view: StateFlow<Boolean> = _view.asStateFlow()
     /** Lo que contesta el PC a cada cambio de volumen de un programa. */
     val programVolume: SharedFlow<ProgramVolume> = _programVolume.asSharedFlow()
     /** Lo que contesta el PC a cada orden sobre una pantalla. Las listas nuevas llegan antes. */
@@ -99,18 +102,14 @@ class OrbeClient(context: Context, private val store: PcStore) {
     /** Vuelve con el PC de antes de salir de la app, sin que la pantalla cambie mientras tanto. */
     fun resume(pc: Pc) = start(pc, null, again = true)
 
-    /** Enciende el PC desde la red (Wake-on-LAN) y espera a que arranque. */
-    fun wake(pc: Pc) = start(pc, null, waking = true)
-
-    fun pair(link: PairingLink) = store.all().find { it.id == link.pcId }.let { known ->
-        start(Pc(link.pcId, link.name, link.hosts, link.port, link.fingerprint, "", known?.mac, known?.broadcast), link.token)
-    }
+    fun pair(link: PairingLink) =
+        start(Pc(link.pcId, link.name, link.hosts, link.port, link.fingerprint, ""), link.token)
 
     @Synchronized
-    private fun start(pc: Pc, token: String?, waking: Boolean = false, again: Boolean = false) {
+    private fun start(pc: Pc, token: String?, restarting: Boolean = false, again: Boolean = false) {
         stopCurrent()
-        _link.value = Link.Connecting(pc.name, again, waking)
-        attempt = Attempt(pc, token, waking, again)
+        _link.value = Link.Connecting(pc.name, again, restarting)
+        attempt = Attempt(pc, token, restarting, again)
     }
 
     @Synchronized
@@ -148,6 +147,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
     fun text(text: String, modifiers: Set<String> = emptySet()) =
         text.chunked(1000).forEach { part -> send("text") { put("text", part).put("m", JSONArray(modifiers.toList())) } }
     fun jump(screen: String) = send("jump") { put("d", screen) }
+    /** Lleva el puntero a un punto de una pantalla, contado de 0 a 1 a lo ancho y a lo alto. */
+    fun place(screen: String, x: Float, y: Float) = send("at") { put("d", screen).put("x", (x * 65536).toInt().coerceIn(0, 65535)).put("y", (y * 65536).toInt().coerceIn(0, 65535)) }
 
     /** Escribe la contraseña de Windows en el PC. No se guarda aquí ni allí. */
     fun signIn(password: String) = send("signin") { put("text", password) }
@@ -194,12 +195,13 @@ class OrbeClient(context: Context, private val store: PcStore) {
             delay(1500)
             synchronized(this@OrbeClient) {
                 if (attempt !== current) return@launch // Mientras tanto se eligió otro PC o se desconectó.
-                if (action == "restart") start(pc, null, waking = true) else disconnect()
+                if (action == "restart") start(pc, null, restarting = true) else disconnect()
             }
         }
     }
+
     /** Una conexión y sus reintentos. Al pararla se cierran sus sockets, que es lo que despierta a los hilos bloqueados. */
-    private inner class Attempt(private var pc: Pc, private var token: String?, private val waking: Boolean, private val again: Boolean) {
+    private inner class Attempt(private var pc: Pc, private var token: String?, private val restarting: Boolean, private val again: Boolean) {
         private val open = HashSet<Closeable>()
         private var stopped = false
         private var pcVersion = ""
@@ -223,13 +225,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
 
         private fun publish(link: Link) = synchronized(this@OrbeClient) { if (!stopped) _link.value = link }
 
-        private fun sendWake() {
-            val mac = pc.mac ?: return
-            scope.launch { runCatching { network.wake(mac, pc.broadcast) } }
-        }
-
         private suspend fun keepConnected() {
-            if (waking) sendWake()
             var failures = 0
             var wasOnline = false
             while (currentCoroutineContext().isActive) {
@@ -263,10 +259,8 @@ class OrbeClient(context: Context, private val store: PcStore) {
                 }
                 failures++
                 // Un PC que arranca tarda en tener Orbe abierto: hasta unos tres minutos.
-                if (failures >= if (wasOnline) 20 else if (waking) 60 else 2) return publish(Link.Failed(pc.name, Failure.Unreachable))
-                // En cada intento: un PC que aún se está apagando no hace caso a la orden, y así la recibe en cuanto termina.
-                if (waking && !wasOnline) sendWake()
-                publish(Link.Connecting(pc.name, again = again || wasOnline, waking = waking && !wasOnline))
+                if (failures >= if (wasOnline) 20 else if (restarting) 60 else 2) return publish(Link.Failed(pc.name, Failure.Unreachable))
+                publish(Link.Connecting(pc.name, again = again || wasOnline, restarting = restarting && !wasOnline))
                 delay((250L * failures).coerceAtMost(3000))
             }
         }
@@ -306,11 +300,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
 
         private fun welcome(m: JSONObject) {
             val secret = if (m.isNull("secret")) pc.secret else m.getString("secret")
-            val wake = m.optJSONObject("wake")
-            pc = pc.copy(
-                secret = secret, name = m.getJSONObject("pc").getString("name"),
-                mac = wake?.optString("mac")?.ifEmpty { null } ?: pc.mac, broadcast = wake?.optString("bcast")?.ifEmpty { null } ?: pc.broadcast,
-            )
+            pc = pc.copy(secret = secret, name = m.getJSONObject("pc").getString("name"))
             token = null
             store.save(pc)
             store.lastPc = pc.id
@@ -321,6 +311,7 @@ class OrbeClient(context: Context, private val store: PcStore) {
             _sound.value = m.optJSONObject("sound")?.let(Sound::from)
             _progress.value = m.optJSONObject("time")?.let(::readProgress)
             _files.value = m.optInt("files") >= 1
+            _view.value = m.optInt("view") >= 1
             _lock.value = m.optJSONObject("lock")?.let(PcLock::from)
             pcVersion = m.getJSONObject("pc").optString("version")
             _latest.value = newerVersion(BuildConfig.VERSION_NAME, pcVersion, m.optString("latest"))

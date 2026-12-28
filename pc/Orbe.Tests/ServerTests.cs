@@ -259,21 +259,12 @@ public sealed class ServerTests : IDisposable
     public async Task Las_ordenes_de_encendido_llegan_y_las_desconocidas_no()
     {
         using var phone = Phone();
-        var hello = await phone.PairAsync();
+        await phone.PairAsync();
         await Until(() => _server.IsConnected(phone.Id));
         await phone.SendAsync(new() { ["t"] = "power", ["a"] = "format" });
         await phone.SendAsync(new() { ["t"] = "power", ["a"] = "lock" });
         await Until(() => _sink.Log.Length == 1);
         Assert.Equal(["power lock"], _sink.Log);
-        // Para encenderlo luego: dirección física de 12 cifras hexadecimales.
-        if (hello!["wake"] is JsonObject wake) Assert.Matches("^[0-9a-f]{12}$", (string)wake["mac"]!);
-    }
-
-    [Fact]
-    public void La_difusion_se_calcula_con_la_mascara()
-    {
-        Assert.Equal("192.168.1.255", Orbe.Platform.WakeInfo.Broadcast(IPAddress.Parse("192.168.1.2"), IPAddress.Parse("255.255.255.0")).ToString());
-        Assert.Equal("10.0.15.255", Orbe.Platform.WakeInfo.Broadcast(IPAddress.Parse("10.0.12.7"), IPAddress.Parse("255.255.252.0")).ToString());
     }
 
     [Fact]
@@ -440,7 +431,7 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
-    public async Task Si_el_telefono_desperto_al_PC_se_enciende_la_pantalla()
+    public async Task Si_el_PC_desperto_solo_y_llega_un_telefono_se_enciende_la_pantalla()
     {
         _sink.WokeAlone = true;
         await Task.Delay(700);

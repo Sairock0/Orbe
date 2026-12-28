@@ -114,6 +114,15 @@ public sealed class RemoteInput(IInputSink sink)
         lock (_gate) if (!_closed) sink.JumpTo(display);
     }
 
+    /// <param name="x">De 0 (borde izquierdo) a 65535 (borde derecho).</param>
+    public void Place(Display display, int x, int y)
+    {
+        lock (_gate)
+            if (!_closed) sink.MoveTo(Point(display.Left, display.Right, x), Point(display.Top, display.Bottom, y));
+
+        static int Point(int from, int to, int part) => from + (int)((long)(to - from) * Math.Clamp(part, 0, 65535) / 65536);
+    }
+
     /// <summary>Si el teléfono se desconecta a mitad de un arrastre, nada queda pulsado.</summary>
     public void Close()
     {

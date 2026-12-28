@@ -11,6 +11,7 @@ using Orbe.Platform;
 using Orbe.Security;
 using Orbe.SignIn;
 using Orbe.UI;
+using Orbe.View;
 
 namespace Orbe;
 
@@ -183,7 +184,8 @@ internal sealed class Background
         {
             _server = new OrbeServer(_config, Identity.LoadOrCreate(_options.DataDirectory), CreateInput(), _displays, _options.Port,
                 _options.Simulate ? IPAddress.Loopback : null, // En pruebas solo escucha dentro del PC: así Windows no pregunta por el firewall.
-                new MediaWatcher(_options.Simulate ? SimulatedMedia : null), CreateSound(), _options.Simulate ? SimulatedOpen : null);
+                new MediaWatcher(_options.Simulate ? SimulatedMedia : null), CreateSound(), _options.Simulate ? SimulatedOpen : null,
+                view: _options.Simulate ? request => new ViewProcess(request, pattern: true) : null);
         }
         catch (SocketException e)
         {

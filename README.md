@@ -51,7 +51,26 @@ Desde entonces, basta con tocar el icono de Orbe: se conecta solo. El teléfono 
 - **Navegación:** el panel del ratón y un mando con flechas y OK. En **Ajustes** eliges los atajos de su fila o la quitas.
 - **Multimedia:** botones que se adaptan a Stremio, YouTube, Netflix, Spotify y VLC, aunque el video esté en otra pantalla y trabajes en otra ventana. En Stremio, uno abre la lista de capítulos. Los de volumen cambian solo el de ese programa, y la barra muestra por dónde va el video y permite saltar a otro punto (en Netflix solo informa; VLC 3 no la tiene).
 - **Teclado:** escribir, teclas especiales y atajos.
+- **Ver la pantalla:** la imagen del PC en el teléfono, para tocar sobre ella.
 - **Archivos:** las carpetas del PC en el teléfono, para abrir algo en el PC o copiarlo en cualquiera de los dos sentidos.
+
+## Ver la pantalla del PC
+
+La pestaña **Ver la pantalla** muestra el monitor donde está el puntero; con **Pantallas** cambias a otro. Debajo de la imagen sigue el panel del ratón. **Ver en grande** la pone a pantalla completa y **Teclado** abre un cuadro para escribir sin dejar de verla.
+
+| Sobre la imagen | Qué hace |
+|---|---|
+| Un toque / dos toques | Clic / doble clic en ese punto |
+| Mantener | Clic derecho; si mueves el dedo, arrastra |
+| Un dedo | Desplaza; con la imagen ampliada, la mueve |
+| Dos dedos | Amplía o desplaza |
+| Toque con dos dedos | Clic derecho |
+
+- El PC solo capta la pantalla mientras tienes esa pestaña abierta. La imagen viaja cifrada, no se guarda y no lleva sonido.
+- Si la Wi-Fi va justa, baja la calidad en vez de retrasarse.
+- No se ven la pantalla de la contraseña ni los avisos de administrador de Windows, y los videos protegidos pueden salir en negro.
+
+Hace falta Orbe 0.10.0 o posterior en los dos.
 
 ## Archivos
 
@@ -70,17 +89,9 @@ El botón del altavoz, arriba, muestra en el teléfono las salidas de sonido del
 
 Los botones de volumen del teléfono cambian el del reproductor que esté delante y, si no hay ninguno, el general del PC. Se puede desactivar en **Ajustes**.
 
-## Encender el PC desde el teléfono
+## Apagar, suspender o bloquear el PC
 
 El botón ⏻ de arriba bloquea, apaga la pantalla, suspende, reinicia, apaga o cierra la sesión.
-Con el PC apagado o suspendido, en la lista de PC aparece ⏻ para encenderlo. Para que funcione:
-
-1. El PC conectado por **cable** al router (por Wi-Fi casi ninguna tarjeta lo permite) y el teléfono en el Wi-Fi de ese router.
-2. Conectar una vez con Orbe 0.3.0 o posterior, para que el teléfono aprenda la dirección de la tarjeta de red.
-3. En el PC, marcar **Abrir Orbe al iniciar Windows**. Si Windows pide contraseña al arrancar, mira el apartado siguiente.
-4. Si no enciende tras apagarlo: en el administrador de dispositivos, la tarjeta de red debe tener activado
-   **Wake on Magic Packet**, y en la BIOS, **Wake on LAN** (a veces se llama "Power On by PCI-E").
-5. No le cortes la corriente (regleta o interruptor de la fuente): la tarjeta de red la necesita para oír al teléfono.
 
 ## Escribir la contraseña de Windows desde el teléfono
 
@@ -111,7 +122,7 @@ Para actualizar, descarga la nueva y ábrela: ofrece **Actualizar** y conserva t
 - El QR contiene un código de un solo uso y la huella del PC. El teléfono solo acepta ese PC y el PC solo acepta teléfonos emparejados.
 - Todo va cifrado: TLS para las órdenes y AES-256-GCM para el movimiento.
 - El permiso del firewall vale solo para este programa, su puerto y tu red local.
-- Un teléfono emparejado puede ver y copiar los archivos a los que llega tu usuario de Windows. Empareja solo teléfonos de confianza.
+- Un teléfono emparejado puede ver tu pantalla, y ver y copiar los archivos a los que llega tu usuario de Windows. Empareja solo teléfonos de confianza.
 - Si activas escribir la contraseña desde el teléfono, un teléfono emparejado puede usar el ratón y el teclado en la pantalla de inicio de Windows, como quien está sentado delante: sin la contraseña no entra.
 - Lo que envías desde el teléfono llega marcado como descargado: Windows avisa antes de abrir un programa.
 - Puedes quitar un teléfono cuando quieras desde la ventana del PC.
@@ -194,7 +205,26 @@ From then on, just tap the Orbe icon: it connects by itself. The phone and the P
 - **Navigation:** the mouse pad and a remote with arrows and OK. In **Settings** you can choose the shortcuts in its row, or remove it.
 - **Media:** buttons that adapt to Stremio, YouTube, Netflix, Spotify and VLC, even if the video is on another screen while you use another window. In Stremio, one opens the episode list. The volume ones change only that program, and the bar shows how far the video is and lets you jump to another point (on Netflix it is only informative; VLC 3 does not have it).
 - **Keyboard:** typing, special keys and shortcuts.
+- **See the screen:** the PC's picture on your phone, to tap on it.
 - **Files:** the PC's folders on your phone, to open something on the PC or copy it in either direction.
+
+## See the PC screen
+
+The **See the screen** tab shows the monitor the pointer is on; use **Screens** to switch to another. The mouse pad stays below the picture. **Full screen** makes it fill the phone, and **Keyboard** opens a box to type while you keep watching.
+
+| On the picture | What it does |
+|---|---|
+| One tap / two taps | Click / double click at that point |
+| Press and hold | Right click; if you move your finger, drag |
+| One finger | Scroll; when zoomed in, moves the picture |
+| Two fingers | Zoom or scroll |
+| Two-finger tap | Right click |
+
+- The PC only captures the screen while that tab is open. The picture travels encrypted, is never stored and has no sound.
+- If the Wi-Fi is slow, quality drops instead of falling behind.
+- The password screen and Windows administrator prompts are not shown, and protected videos may appear black.
+
+Both sides need Orbe 0.10.0 or later.
 
 ## Files
 
@@ -213,17 +243,9 @@ The speaker button at the top shows the PC's sound outputs (TV, headphones, spea
 
 The phone's volume buttons change the volume of the player in front or, if there is none, the PC's master volume. You can turn this off in **Settings**.
 
-## Turn on the PC from your phone
+## Shut down, sleep or lock the PC
 
 The ⏻ button at the top locks, turns off the screen, sleeps, restarts, shuts down or signs out.
-When the PC is off or asleep, a ⏻ appears next to it in the PC list to turn it on. For this to work:
-
-1. The PC must be connected to the router by **cable** (almost no Wi-Fi card supports it), and the phone on that router's Wi-Fi.
-2. Connect once with Orbe 0.3.0 or later, so the phone learns the network card's address.
-3. On the PC, check **Open Orbe when Windows starts**. If Windows asks for a password at startup, see the next section.
-4. If it doesn't turn on after shutting down: in Device Manager, the network card must have
-   **Wake on Magic Packet** enabled, and in the BIOS, **Wake on LAN** (sometimes called "Power On by PCI-E").
-5. Don't cut its power (power strip or power supply switch): the network card needs it to hear the phone.
 
 ## Type the Windows password from your phone
 
@@ -254,7 +276,7 @@ To update, download the new one and open it: it offers **Update** and keeps your
 - The QR holds a one-time code and the PC's fingerprint. The phone only accepts that PC, and the PC only accepts paired phones.
 - Everything is encrypted: TLS for commands and AES-256-GCM for movement.
 - The firewall permission applies only to this program, its port and your local network.
-- A paired phone can see and copy the files your Windows user has access to. Only pair phones you trust.
+- A paired phone can see your screen, and see and copy the files your Windows user has access to. Only pair phones you trust.
 - If you turn on typing the password from your phone, a paired phone can use the mouse and keyboard on the Windows sign-in screen, like someone sitting in front of it: without the password it can't get in.
 - What you send from the phone arrives marked as downloaded: Windows warns you before opening a program.
 - You can remove a phone at any time from the PC window.

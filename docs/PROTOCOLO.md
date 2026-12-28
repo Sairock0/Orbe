@@ -21,7 +21,7 @@ El teléfono abre TLS 1.2 o 1.3 y **solo acepta un certificado con la huella `f`
 
 ## Órdenes (TCP con TLS)
 
-Cada mensaje: longitud `u32` (tipo + contenido), tipo `u8`, contenido. El tipo 1 es JSON en UTF-8; el 2, un trozo de archivo (ver [Archivos](#archivos-tcp-con-tls-desde-070)); los tipos desconocidos se ignoran.
+Cada mensaje: longitud `u32` (tipo + contenido), tipo `u8`, contenido. El tipo 1 es JSON en UTF-8; el 2, un trozo de archivo (ver [Archivos](#archivos-tcp-con-tls-desde-070)); del 3 al 5, la imagen de la pantalla (ver [Ver la pantalla](#ver-la-pantalla-tcp-con-tls-desde-0100)); los tipos desconocidos se ignoran.
 
 El primer mensaje del teléfono es uno de estos. Antes de aceptarlo, el PC no obedece ninguna orden:
 
@@ -30,7 +30,7 @@ El primer mensaje del teléfono es uno de estos. Antes de aceptarlo, el PC no ob
 {"t":"auth","v":1,"id":"<teléfono>","secret":"<clave guardada>"}
 ```
 
-El PC responde `hello` o `{"t":"denied","why":"token|unknown|version|locked"}`. El `hello` trae `secret` (solo al emparejar), `pc` (con `version` desde 0.9.0), `lock` y `latest` (desde 0.9.0, ver [Pantalla de la contraseña](#pantalla-de-la-contraseña-desde-090)), `displays`, `disabled` (desde 0.8.0), `cursor`, `udp` con el identificador de sesión y la clave AES, `files`: 1 si el PC atiende conexiones de archivos (desde 0.7.0) y `wake` (desde 0.3.0): `mac` de la tarjeta de red por la que habla el teléfono y `bcast`, su dirección de difusión, para encender el PC con Wake-on-LAN. El PC guarda únicamente el SHA-256 de `secret`.
+El PC responde `hello` o `{"t":"denied","why":"token|unknown|version|locked"}`. El `hello` trae `secret` (solo al emparejar), `pc` (con `version` desde 0.9.0), `lock` y `latest` (desde 0.9.0, ver [Pantalla de la contraseña](#pantalla-de-la-contraseña-desde-090)), `displays`, `disabled` (desde 0.8.0), `cursor`, `udp` con el identificador de sesión y la clave AES, `files`: 1 si el PC atiende conexiones de archivos (desde 0.7.0), y `view`: 1 si deja ver la pantalla (desde 0.10.0). El PC guarda únicamente el SHA-256 de `secret`.
 
 | Del teléfono | Campos |
 |---|---|
@@ -40,6 +40,7 @@ El PC responde `hello` o `{"t":"denied","why":"token|unknown|version|locked"}`. 
 | `key` | `k`: nombre de la tecla; `m`: modificadores; `a`: `down` o `up` para mantener |
 | `text` | `text`, `m` |
 | `jump` | `d`: monitor |
+| `at` | Lleva el puntero a un punto del monitor `d`: `x` e `y`, de 0 a 65535 a lo ancho y a lo alto. Se usa al tocar la imagen de la pantalla; el clic va después, en `btn` (desde 0.10.0) |
 | `screen` | `a`: `on` u `off`, encender o apagar el monitor `d` por su cable (DDC/CI), sin que Windows deje de contar con él; `enable` o `disable`, que Windows lo use o no; o `look`, volver a preguntar a los monitores si están encendidos. El PC manda `displays` si algo salió bien y después contesta siempre con `screen` (desde 0.8.0) |
 | `seek` | `n`: el video, tal como vino en `time`; `v`: posición en milisegundos. Si ya no es ese video o no admite saltos, no hace nada. El PC contesta siempre con `time` (desde 0.6.0) |
 | `media` | `a`: `play`, `prev`, `next`, `back`, `forward`, `fullscreen`, `subtitles`, `audio`, `episodes` (la lista de capítulos, desde 0.7.1) o `skip`. El PC la traduce al atajo del reproductor de delante (desde 0.4.0). Si delante no hay ninguno, va al que tenga un video detrás o en otra pantalla: lo que se puede se le pide a través de Windows, y para lo demás se pone delante su ventana (desde 0.7.1). También `volup`, `voldown` y `mute`: el volumen propio del programa (Spotify, YouTube, Netflix, VLC) en el mezclador de Windows, o el general si no tiene; el teléfono solo las manda si vienen en `can` (desde 0.4.2; Stremio, desde 0.5.1). Con `app`: 1 nunca se toca el general: si delante no hay un reproductor, vale el reproductor o navegador que suene de fondo, y el PC contesta con `volume` (desde 0.5.1) |
@@ -69,7 +70,7 @@ Si el PC no recibe nada en 12 segundos, cierra la sesión y suelta lo que estuvi
 
 Un programa normal no puede tocar la pantalla de la contraseña, y Orbe no se abre hasta que alguien entra. Si se activa en la ventana del PC, un servicio de Windows abre otro Orbe en esa pantalla mientras se pide la contraseña. Usa **el mismo puerto y la misma identidad**: al bloquear o desbloquear se corta la conexión y el teléfono vuelve a conectar como siempre.
 
-Ahí `lock` llega como `{"on":true,"type":true}` y solo se atiende a `btn`, `ptr`, `key`, `text`, `jump`, `ping`, `signin`, `screen` (`look`, `on` y `off`) y `power` (`screen`, `sleep`, `restart` y `shutdown`). Emparejar y las conexiones de archivos se rechazan con `locked`; una copia que ya estuviera en marcha sigue.
+Ahí `lock` llega como `{"on":true,"type":true}` y solo se atiende a `btn`, `ptr`, `key`, `text`, `jump`, `ping`, `signin`, `screen` (`look`, `on` y `off`) y `power` (`screen`, `sleep`, `restart` y `shutdown`). Emparejar, las conexiones de archivos y ver la pantalla se rechazan con `locked`; una copia que ya estuviera en marcha sigue, y la imagen se corta.
 
 La contraseña solo se escribe si Windows la sigue pidiendo, si lo que se ve es su pantalla y si el cursor no está en un cuadro que no sea de contraseña. No se guarda ni se anota. Con el PC abierto, `signin` no escribe nada.
 
@@ -97,6 +98,33 @@ El contenido viaja en mensajes de **tipo 2**, con un trozo de hasta 64 KB cada u
 
 Las rutas tienen que ser completas y de un disco o una carpeta de red. Lo que llega se escribe con un nombre provisional y recibe el suyo cuando está entero; nunca sustituye a otro archivo: `foto (1).jpg`. No hay ninguna orden para borrar, mover ni cambiar nombres.
 
+## Ver la pantalla (TCP con TLS, desde 0.10.0)
+
+También va por **su propia conexión**, abierta solo mientras se mira. El teléfono empieza con el monitor que quiere ver (`d`; vacío, el principal) y el tamaño más grande que sabe mostrar:
+
+```json
+{"t":"view","v":1,"id":"<teléfono>","secret":"<clave guardada>","d":"<monitor>","w":1920,"h":1080}
+```
+
+El PC responde `{"t":"view","v":1}` o `denied`. Cada teléfono tiene una sola: al abrir otra se cierra la anterior. También se cierra al bloquear el PC o al quitar el teléfono.
+
+| Del PC | Contenido |
+|---|---|
+| `size` (JSON) | Empieza un vídeo nuevo: `d`, el monitor; `w` y `h`, el tamaño del vídeo; `pw` y `ph`, el del monitor en píxeles; `hw`, si lo codifica la tarjeta gráfica. La cuenta de imágenes vuelve a cero |
+| `wait` (JSON) | Windows no deja mirar ahora (un aviso de administrador, un cambio de resolución). El PC sigue intentándolo |
+| `fail` (JSON) | No se puede: `why`, `unsupported` o `error` |
+| Tipo 3 | Una imagen: 1 byte (1 si está completa y no depende de las anteriores) y H.264 en formato Annex B |
+| Tipo 4 | El puntero, que no va dibujado en el vídeo: 1 byte (1 si se ve) y `x` e `y` (`i32`), la esquina de su dibujo en píxeles del monitor. Se repite cada 2 segundos aunque nada cambie: es la señal de vida |
+| Tipo 5 | El dibujo del puntero: ancho y alto (`u16`) y sus píxeles RGBA, con el color ya multiplicado por la transparencia |
+
+| Del teléfono | Campos |
+|---|---|
+| `got` | `n`: imágenes recibidas desde el último `size`. Con 3 sin contestar, el PC no manda más: una red lenta se salta imágenes en vez de acumular retraso. Si tardan, baja la calidad. Con la pantalla quieta se repite, como señal de vida |
+| `show` | `d`: pasar a otro monitor |
+| `whole` | Pide una imagen completa |
+
+Si el PC no recibe nada en 12 segundos, cierra. Tocar la imagen no va por aquí, sino por la conexión de órdenes, con `at` y `btn`.
+
 ## Movimiento (UDP)
 
 Se envían **totales acumulados**, no pasos. Si un paquete se pierde, el siguiente trae todo lo que faltaba; si llega tarde, se descarta por su secuencia. Los clics llevan los mismos totales, así que nunca ocurren antes que el movimiento anterior.
@@ -114,8 +142,3 @@ Se envían **totales acumulados**, no pasos. Si un paquete se pierde, el siguien
 ## Encontrar un PC que cambió de dirección (UDP)
 
 El teléfono difunde `O R 1 2` + id del PC + 8 bytes al azar. Solo responde ese PC, con `O R 1 3` + lo mismo + puerto `u16`. La respuesta no es de fiar por sí sola: después se comprueba el certificado como siempre.
-
-## Encender el PC
-
-El teléfono envía el paquete mágico de Wake-on-LAN (6 bytes `FF` y la `mac` repetida 16 veces) por UDP a los puertos 9 y 7,
-a `bcast`, a la difusión de su propia red Wi-Fi y a `255.255.255.255`. Solo funciona dentro de la misma red.

@@ -3,6 +3,7 @@ using Orbe.Files;
 using Orbe.Platform;
 using Orbe.SignIn;
 using Orbe.UI;
+using Orbe.View;
 
 namespace Orbe;
 
@@ -25,6 +26,7 @@ internal static class Program
             case WindowsService.Argument: return SignInService.Run(options);
             case SignInScreen.Argument: return SignInScreen.Run(options, args.Contains(SignInScreen.FreshArgument));
             case UpdateCheck.Argument: return UpdateCheck.Run();
+            case ScreenStreamer.Argument: return ScreenStreamer.Run(args);
         }
         return args.Contains(WindowProcess.Argument) ? RunWindow(options) : Background.Run(options);
     }

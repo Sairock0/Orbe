@@ -3,10 +3,11 @@ Orbe convierte tu teléfono en el ratón, el teclado y el mando a distancia de t
 * Ratón táctil con gestos: desplazar, zoom, arrastrar y cambiar de ventana.
 * Botones que se adaptan a Stremio, YouTube, Netflix, Spotify y VLC.
 * Teclado completo con atajos.
+* Mira la pantalla del PC en el teléfono y toca sobre ella.
 * Lleva el puntero a otra pantalla, o apaga y desactiva monitores.
 * Cambia por dónde suena el PC y su volumen.
 * Abre archivos del PC o cópialos en los dos sentidos.
-* Enciende, suspende, bloquea o apaga el PC.
+* Bloquea, suspende, reinicia o apaga el PC.
 
 Sin anuncios, sin cuentas y sin servidores: todo queda dentro de tu casa. La conexión va cifrada y solo entran los teléfonos que emparejes con un código QR.
 

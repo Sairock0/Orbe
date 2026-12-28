@@ -13,6 +13,7 @@ import app.orbe.net.OrbeClient
 import app.orbe.net.PairingLink
 import app.orbe.net.Pc
 import app.orbe.net.PcStore
+import app.orbe.view.Watcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val lazyBrowser = lazy { Browser(app, viewModelScope) }
     val browser by lazyBrowser
     val transfers by lazy { Transfers.of(app) }
+    val watcher by lazy { Watcher(app, viewModelScope) }
 
     private val _pcs = MutableStateFlow(store.all())
     private val _settings = MutableStateFlow(settingsStore.load())
@@ -67,11 +69,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun connect(pc: Pc) {
         _badCode.value = false
         client.connect(pc)
-    }
-
-    fun wake(pc: Pc) {
-        _badCode.value = false
-        client.wake(pc)
     }
 
     fun forget(pc: Pc) {

@@ -12,7 +12,7 @@ Solo la última versión recibe arreglos.
 
 ## De qué protege Orbe
 
-- **Alguien en tu misma red**, sin un teléfono emparejado, no puede dar órdenes, ver archivos ni leer lo que viaja.
+- **Alguien en tu misma red**, sin un teléfono emparejado, no puede dar órdenes, ver la pantalla ni los archivos, ni leer lo que viaja.
 - **Un PC que se haga pasar por el tuyo**: el teléfono solo acepta el certificado que venía en el código QR.
 - **Un código QR viejo**: vale una sola vez.
 
@@ -20,7 +20,7 @@ Orbe no ejecuta nada que venga de Internet, no tiene servidores y no recoge dato
 
 ## De qué no protege
 
-- **Un teléfono emparejado** maneja el PC como quien está sentado delante, archivos incluidos. Empareja solo teléfonos de confianza y quita los que ya no uses desde la ventana del PC.
+- **Un teléfono emparejado** maneja el PC como quien está sentado delante, pantalla y archivos incluidos. Empareja solo teléfonos de confianza y quita los que ya no uses desde la ventana del PC.
 - **Un programa malicioso que ya funciona en tu PC o en tu teléfono.**
 - Orbe está hecho para la red de casa: no abras su puerto en el router.
 
@@ -54,7 +54,7 @@ Only the latest version gets fixes.
 
 ## What Orbe protects against
 
-- **Someone on your network** without a paired phone can't send commands, see files or read the traffic.
+- **Someone on your network** without a paired phone can't send commands, see the screen or files, or read the traffic.
 - **A PC pretending to be yours**: the phone only accepts the certificate that came in the QR code.
 - **An old QR code**: each one works only once.
 

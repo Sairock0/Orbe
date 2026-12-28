@@ -26,7 +26,7 @@ public static class Power
         }
     }
 
-    /// <summary>El PC despertó por la red o por una alarma y aún nadie ha tocado el teclado ni el ratón.</summary>
+    /// <summary>El PC despertó solo (por la red o por una alarma) y aún nadie ha tocado el teclado ni el ratón.</summary>
     public static bool WokeAlone => IsSystemResumeAutomatic();
 
     /// <summary>

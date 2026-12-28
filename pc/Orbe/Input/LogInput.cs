@@ -19,6 +19,7 @@ public sealed class LogInput(string path, IDisplayMap displays) : IInputSink
     public void Text(string text) => Log($"text [{text.Replace("\n", "\\n")}]");
     public (ushort Vk, bool Shift)? KeyFor(char c) => char.IsAsciiLetterOrDigit(c) ? (char.ToUpperInvariant(c), char.IsAsciiLetterUpper(c)) : null;
     public void JumpTo(Display display) { _display = display; Log($"jump {display.Name}"); }
+    public void MoveTo(int x, int y) => Log($"at {x} {y}");
     public Display? CurrentDisplay => _display;
     public void Power(string action) => Log($"power {action}");
     public bool WokeAlone => false;

@@ -3,10 +3,11 @@ Orbe turns your phone into a mouse, keyboard and remote control for your Windows
 * Touchpad with gestures: scroll, zoom, drag and switch windows.
 * Buttons that adapt to Stremio, YouTube, Netflix, Spotify and VLC.
 * Full keyboard with shortcuts.
+* See the PC screen on your phone and tap on it.
 * Send the pointer to another screen, or turn off and disconnect monitors.
 * Choose where the PC sound plays and its volume.
 * Open files on the PC, or copy them in either direction.
-* Turn on, sleep, lock or shut down the PC.
+* Lock, sleep, restart or shut down the PC.
 
 No ads, no accounts and no servers: everything stays inside your home. The connection is encrypted and only the phones you pair with a QR code get in.
 

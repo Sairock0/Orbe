@@ -1,0 +1,4 @@
+* Nueva pestaña para ver la pantalla del PC y tocar sobre ella: clic, arrastrar, desplazar, ampliar, pantalla completa y teclado.
+* La imagen va cifrada y solo se capta mientras la miras.
+* Se quita encender el PC desde el teléfono, porque dependía del equipo y no era fiable. Apagar, suspender y bloquear siguen igual.
+* Hace falta Orbe 0.10.0 también en el PC.

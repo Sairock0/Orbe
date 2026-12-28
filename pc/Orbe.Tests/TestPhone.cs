@@ -71,6 +71,19 @@ internal sealed class TestPhone(Uri pairing) : IDisposable
 
     public Task<JsonObject?> FilesAsync(string secret) => HelloAsync(new() { ["t"] = "files", ["secret"] = secret });
 
+    /// <summary>Abre una conexión de otra clase, como la de ver la pantalla.</summary>
+    public Task<JsonObject?> OpenAsync(JsonObject first) => HelloAsync(first);
+
+    public async Task<(byte Type, byte[] Body)> ReadRawAsync()
+    {
+        using var timeout = new CancellationTokenSource(5000);
+        var header = new byte[Frames.HeaderSize];
+        await _tls!.ReadExactlyAsync(header, timeout.Token);
+        var body = new byte[System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header) - 1];
+        await _tls!.ReadExactlyAsync(body, timeout.Token);
+        return (header[4], body);
+    }
+
     public async Task SendDataAsync(byte[] data)
     {
         var frame = new byte[Frames.HeaderSize + data.Length];

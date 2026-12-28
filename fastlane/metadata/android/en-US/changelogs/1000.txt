@@ -1,0 +1,4 @@
+* New tab to see the PC screen and tap on it: click, drag, scroll, zoom, full screen and keyboard.
+* The picture is encrypted and only captured while you watch.
+* Turning the PC on from the phone is gone: it depended on the hardware and was not reliable. Shut down, sleep and lock stay the same.
+* Orbe 0.10.0 is also needed on the PC.

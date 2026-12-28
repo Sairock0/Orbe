@@ -39,6 +39,7 @@ public sealed class RecordingInput : IInputSink
     public void Text(string text) => Add($"text {text}");
     public (ushort Vk, bool Shift)? KeyFor(char c) => c == '€' ? null : (char.ToUpperInvariant(c), char.IsAsciiLetterUpper(c));
     public void JumpTo(Display display) { CurrentDisplay = display; Add($"jump {display.Name}"); }
+    public void MoveTo(int x, int y) => Add($"at {x} {y}");
     public Display? CurrentDisplay { get; set; }
     public void Power(string action) => Add($"power {action}");
     public bool WokeAlone { get; set; }

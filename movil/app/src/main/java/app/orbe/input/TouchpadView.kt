@@ -7,8 +7,6 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import app.orbe.net.OrbeClient
-import kotlin.math.abs
-import kotlin.math.exp
 
 /** Superficie táctil. Usa una vista clásica para recibir cada muestra del panel sin esperar al dibujo. */
 @SuppressLint("ViewConstructor")
@@ -20,9 +18,7 @@ class TouchpadView(context: Context, private val client: OrbeClient) : View(cont
     private val engine = GestureEngine(this)
     private val density = resources.displayMetrics.density
     private val wake = Runnable { engine.tick(android.os.SystemClock.uptimeMillis()); schedule() }
-    private var flingX = 0f
-    private var flingY = 0f
-    private var flingAt = 0L
+    private val fling = Fling(this, ::scroll)
 
     var speed: Float
         get() = engine.speed
@@ -35,7 +31,7 @@ class TouchpadView(context: Context, private val client: OrbeClient) : View(cont
                 if (e.actionMasked == MotionEvent.ACTION_DOWN) {
                     requestUnbufferedDispatch(e)
                     parent?.requestDisallowInterceptTouchEvent(true)
-                    flingAt = 0
+                    fling.stop()
                     onTouching(true)
                 }
                 engine.down(finger(e, e.actionIndex), e.eventTime)
@@ -46,7 +42,7 @@ class TouchpadView(context: Context, private val client: OrbeClient) : View(cont
                 engine.move(List(e.pointerCount) { finger(e, it) }, e.eventTime)
             }
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
-                if (engine.up(e.getPointerId(e.actionIndex), e.eventTime)) startFling()
+                if (engine.up(e.getPointerId(e.actionIndex), e.eventTime)) fling.start(engine.flingX, engine.flingY)
                 if (e.actionMasked == MotionEvent.ACTION_UP) onTouching(false)
             }
             MotionEvent.ACTION_CANCEL -> {
@@ -74,29 +70,9 @@ class TouchpadView(context: Context, private val client: OrbeClient) : View(cont
 
     override fun onDetachedFromWindow() {
         engine.cancel()
-        flingAt = 0
+        fling.stop()
         removeCallbacks(wake)
         super.onDetachedFromWindow()
-    }
-
-    private fun startFling() {
-        flingX = engine.flingX
-        flingY = engine.flingY
-        if (abs(flingX) < MIN_FLING && abs(flingY) < MIN_FLING) return
-        flingAt = android.os.SystemClock.uptimeMillis()
-        postOnAnimation(::fling)
-    }
-
-    private fun fling() {
-        if (flingAt == 0L) return
-        val now = android.os.SystemClock.uptimeMillis()
-        val dt = (now - flingAt).coerceIn(1, 50)
-        flingAt = now
-        scroll(flingX * dt, flingY * dt)
-        val decay = exp(-dt / 280f)
-        flingX *= decay
-        flingY *= decay
-        if (abs(flingX) + abs(flingY) > 0.03f) postOnAnimation(::fling) else flingAt = 0
     }
 
     override fun move(dx: Float, dy: Float) = client.move(dx, dy)
@@ -129,9 +105,5 @@ class TouchpadView(context: Context, private val client: OrbeClient) : View(cont
 
     private fun buzz(kind: Int) {
         if (vibrate) performHapticFeedback(kind)
-    }
-
-    private companion object {
-        const val MIN_FLING = 0.25f
     }
 }
