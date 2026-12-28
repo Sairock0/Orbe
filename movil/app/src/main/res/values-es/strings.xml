@@ -238,7 +238,7 @@
 
     <!-- Ver la pantalla del PC -->
     <string name="tab_screen">Ver la pantalla</string>
-    <string name="view_description">Imagen de la pantalla del PC: toca para hacer clic</string>
+    <string name="view_description">Imagen de la pantalla del PC y panel del ratón</string>
     <string name="view_full">Pantalla completa</string>
     <string name="view_full_short">Ver en grande</string>
     <string name="view_keyboard_close">Cerrar el teclado</string>
@@ -251,5 +251,7 @@
     <string name="view_hint_tap">Toca la imagen para hacer clic</string>
     <string name="view_hint_hold">Mantén el dedo: clic derecho o arrastrar</string>
     <string name="view_hint_pinch">Dos dedos: ampliar o desplazar</string>
-    <string name="view_hint_pad">Aquí abajo, el panel del ratón</string>
+    <string name="view_hint_move">Desliza para mover, toca para hacer clic</string>
+    <string name="view_hint_two">Dos dedos: desplazar, ampliar o clic derecho</string>
+    <string name="set_tap_clicks">Hacer clic donde toco la imagen</string>
 </resources>

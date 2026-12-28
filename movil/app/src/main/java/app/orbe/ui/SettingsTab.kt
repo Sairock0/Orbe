@@ -92,6 +92,8 @@ fun SettingsTab(model: MainViewModel) {
                 )
             }
         }
+        Title(R.string.tab_screen)
+        Toggle(stringResource(R.string.set_tap_clicks), s.tapClicks) { model.update { copy(tapClicks = it) } }
         Title(R.string.set_other)
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             val activity = LocalActivity.current

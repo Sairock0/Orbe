@@ -1,5 +1,7 @@
 package app.orbe.view
 
+import kotlin.math.abs
+
 /** Qué parte de la imagen se ve y a qué tamaño. Todo en píxeles del teléfono; los puntos de la imagen van de 0 a 1. */
 class Viewport {
     private var viewWidth = 1f
@@ -29,6 +31,21 @@ class Viewport {
         put(x, y, viewWidth / 2, viewHeight / 2)
     }
 
+    /** Sobra tanto sitio que la imagen entera se queda pequeña: un monitor apaisado con el teléfono de pie. */
+    val roomy get() = cover > 1.5f
+    private val cover get() = maxOf(viewWidth / fitWidth, viewHeight / fitHeight)
+
+    /** Cómo se empieza a ver: entera o, si así queda pequeña, ampliada alrededor de un punto. [chosen]: lo último que se eligió; 0, nada. */
+    fun start(chosen: Float, px: Float, py: Float) {
+        zoom = if (!roomy) 1f else if (chosen >= 1f) chosen.coerceAtMost(MAX_ZOOM) else minOf(START_ZOOM, cover)
+        look(px, py)
+    }
+
+    /** Pone un punto en el centro. */
+    fun look(px: Float, py: Float) = put(px, py, viewWidth / 2, viewHeight / 2)
+
+    fun sees(px: Float, py: Float) = left + px * width in 0f..viewWidth && top + py * height in 0f..viewHeight
+
     /** Otra pantalla o el mismo monitor girado: se empieza viéndola entera. */
     fun picture(width: Int, height: Int) {
         aspect = width.toFloat() / height
@@ -52,7 +69,7 @@ class Viewport {
             zoom = before ?: return
             before = null
         }
-        put(px, py, viewWidth / 2, viewHeight / 2)
+        look(px, py)
     }
 
     private var before: Float? = null
@@ -75,16 +92,21 @@ class Viewport {
         settle()
     }
 
-    /** Mueve la imagen lo justo para que un punto, el puntero, no se salga de la vista. True si hizo falta. */
-    fun follow(px: Float, py: Float): Boolean {
+    /**
+     * El puntero fue de un punto a otro: la imagen va con él al acercarse a un borde, sin tirones. True si se movió.
+     * Volviendo hacia dentro se queda quieta.
+     */
+    fun follow(px: Float, py: Float, wasX: Float, wasY: Float): Boolean {
         if (!zoomed) return false
-        val marginX = viewWidth * MARGIN
-        val marginY = viewHeight * MARGIN
-        val x = left + px * width
-        val y = top + py * height
         val (oldLeft, oldTop) = left to top
-        pan(x.coerceIn(marginX, viewWidth - marginX) - x, y.coerceIn(marginY, viewHeight - marginY) - y)
+        pan(push(left + px * width, (px - wasX) * width, viewWidth), push(top + py * height, (py - wasY) * height, viewHeight))
         return left != oldLeft || top != oldTop
+    }
+
+    private fun push(at: Float, moved: Float, side: Float): Float {
+        val all = at.coerceIn(side * MARGIN, side * (1 - MARGIN)) - at
+        if (at !in 0f..side) return all // Ya no se veía: hay que ir a buscarlo.
+        return if (all * moved < 0) all.coerceIn(-abs(moved), abs(moved)) else 0f
     }
 
     private fun put(px: Float, py: Float, x: Float, y: Float) {
@@ -101,6 +123,7 @@ class Viewport {
 
     private companion object {
         const val MAX_ZOOM = 6f
-        const val MARGIN = 0.15f
+        const val START_ZOOM = 2f
+        const val MARGIN = 0.25f
     }
 }

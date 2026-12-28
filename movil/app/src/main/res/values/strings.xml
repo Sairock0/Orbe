@@ -238,7 +238,7 @@
 
     <!-- Seeing the PC screen -->
     <string name="tab_screen">See the screen</string>
-    <string name="view_description">Picture of the PC screen: tap to click</string>
+    <string name="view_description">Picture of the PC screen and touchpad</string>
     <string name="view_full">Full screen</string>
     <string name="view_full_short">Full screen</string>
     <string name="view_keyboard_close">Close the keyboard</string>
@@ -251,5 +251,7 @@
     <string name="view_hint_tap">Tap the picture to click</string>
     <string name="view_hint_hold">Hold your finger: right click or drag</string>
     <string name="view_hint_pinch">Two fingers: zoom or scroll</string>
-    <string name="view_hint_pad">Down here, the touchpad</string>
+    <string name="view_hint_move">Slide to move the mouse, tap to click</string>
+    <string name="view_hint_two">Two fingers: scroll, zoom or right click</string>
+    <string name="set_tap_clicks">Click where I tap the picture</string>
 </resources>

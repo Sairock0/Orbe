@@ -29,15 +29,17 @@ internal sealed unsafe class TestPattern : IScreenSource
     public ID3D11Texture2D* Image => _image.Ptr;
     public (bool, int, int) Pointer { get; private set; }
 
-    /// <summary>Seis segundos moviéndose y seis quieto, para ver los dos casos.</summary>
+    /// <summary>Seis segundos moviéndose, seis con solo el puntero y seis quieto del todo, para ver los tres casos.</summary>
     public Seen Wait(uint timeoutMs)
     {
         var time = Environment.TickCount64 - _start;
+        var stage = time / 6000 % 3;
+        if (stage == 2) time -= time % 6000;
         Pointer = (true, (int)(Raw.Width / 2 + Math.Cos(time / 900.0) * Raw.Width / 4), (int)(Raw.Height / 2 + Math.Sin(time / 900.0) * Raw.Height / 4));
-        if (_drawn && time / 6000 % 2 == 1)
+        if (_drawn && stage > 0)
         {
             Thread.Sleep(10);
-            return Seen.Pointer;
+            return stage == 1 ? Seen.Pointer : Seen.Nothing;
         }
         Draw((int)(time / 4));
         _drawn = true;

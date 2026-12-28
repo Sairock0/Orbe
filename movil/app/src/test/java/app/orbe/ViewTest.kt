@@ -130,13 +130,40 @@ class ViewTest {
 
     @Test fun `la vista ampliada va detras del puntero solo cuando se sale`() {
         val v = viewport()
-        assertFalse(v.follow(1f, 1f))
+        assertFalse(v.follow(1f, 1f, 0f, 0f))
         v.pinch(4f, 500f, 400f)
-        assertFalse(v.follow(0.5f, 0.5f))
-        assertTrue(v.follow(0.9f, 0.5f))
-        val x = v.left + 0.9f * v.width
-        assertTrue(x in 0f..1000f)
-        assertFalse(v.follow(0.9f, 0.5f))
+        assertFalse(v.follow(0.5f, 0.5f, 0.45f, 0.5f))
+        assertTrue(v.follow(0.9f, 0.5f, 0.5f, 0.5f))
+        assertEquals(750f, v.left + 0.9f * v.width, 1f)
+        assertFalse(v.follow(0.89f, 0.5f, 0.9f, 0.5f))
+    }
+
+    @Test fun `cerca del borde la vista avanza lo mismo que el puntero y no salta`() {
+        val v = viewport()
+        v.pinch(4f, 500f, 400f) // Se ve de 0,375 a 0,625 a lo ancho.
+        val left = v.left
+        assertTrue(v.follow(0.605f, 0.5f, 0.6f, 0.5f))
+        assertEquals(left - 0.005f * v.width, v.left, 0.5f)
+        assertFalse(v.follow(0.6f, 0.5f, 0.605f, 0.5f)) // De vuelta, quieta.
+        assertTrue(v.sees(0.6f, 0.5f))
+        assertFalse(v.sees(0.9f, 0.5f))
+    }
+
+    @Test fun `de pie se empieza ampliada alrededor del puntero y se recuerda lo elegido`() {
+        val v = Viewport().apply { view(1000f, 1500f); picture(1600, 900) }
+        assertTrue(v.roomy)
+        v.start(0f, 0.7f, 0.5f)
+        assertEquals(2f, v.zoom, 0.01f)
+        assertEquals(0.7f, v.at(500f, 750f).first, 0.001f)
+        v.start(1f, 0.7f, 0.5f)
+        assertFalse(v.zoomed)
+        v.start(3f, 0f, 0f)
+        assertEquals(3f, v.zoom, 0.01f)
+        assertEquals(0f, v.left, 0.01f)
+        v.view(2000f, 1000f) // Tumbado ya se ve grande: entera, se eligiera lo que se eligiera.
+        assertFalse(v.roomy)
+        v.start(3f, 0.5f, 0.5f)
+        assertFalse(v.zoomed)
     }
 
     @Test fun `con el teclado abierto se ve a lo ancho lo que rodea al puntero`() {

@@ -14,6 +14,8 @@ class GestureEngineTest {
     private var x = 0f
     private var y = 0f
     private var scrolled = 0f
+    private var image = false
+    private var stretched = 1f
     private val engine = GestureEngine(object : PadOutput {
         override fun move(dx: Float, dy: Float) { x += dx; y += dy }
         override fun scroll(dx: Float, dy: Float) { scrolled += dy }
@@ -22,6 +24,8 @@ class GestureEngineTest {
         override fun hold(button: String, down: Boolean) { log += "$button ${if (down) "down" else "up"} @${x.toInt()}" }
         override fun swipe(direction: Swipe) { log += "swipe $direction" }
         override fun dragStarted() { log += "drag" }
+        override val picture get() = image
+        override fun stretch(factor: Float, x: Float, y: Float, dx: Float, dy: Float) { stretched *= factor }
     }).apply { speed = 1f }
     private var now = 10_000L
 
@@ -112,6 +116,27 @@ class GestureEngineTest {
         slide(15, 0f, -6f, Triple(0, 50f, 200f), Triple(1, 110f, 200f))
         now += 200
         assertFalse(up(0))
+    }
+
+    @Test fun `sobre la imagen pellizcar la amplia de seguido y no toca el PC`() {
+        image = true
+        down(0, 100f, 100f); down(1, 200f, 100f)
+        for (i in 1..10) { now += 10; engine.move(listOf(Finger(0, 100f - 5 * i, 100f), Finger(1, 200f + 5 * i, 100f)), now) }
+        up(0); up(1)
+        assertTrue("$log", log.isEmpty())
+        assertEquals(200f / 120f, stretched, 0.01f) // Cuenta desde que quedó claro que era un pellizco.
+        assertEquals(0f, scrolled)
+        stretched = 1f
+        now += 1000
+        down(0, 100f, 100f); down(1, 200f, 100f) // Con un dedo quieto también.
+        for (i in 1..10) { now += 10; engine.move(listOf(Finger(0, 100f, 100f), Finger(1, 200f + 8 * i, 100f)), now) }
+        up(0); up(1)
+        assertEquals(180f / 124f, stretched, 0.01f)
+        now += 1000
+        down(0, 100f, 100f); down(1, 200f, 100f)
+        slide(10, 0f, 6f, Triple(0, 100f, 100f), Triple(1, 200f, 100f))
+        up(0); up(1)
+        assertTrue("$scrolled", scrolled > 40)
     }
 
     @Test fun `pellizcar hace zoom y no desplaza`() {

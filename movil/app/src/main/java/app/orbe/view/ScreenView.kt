@@ -15,20 +15,42 @@ import android.view.View
 import android.view.ViewGroup
 import app.orbe.input.Finger
 import app.orbe.input.Fling
+import app.orbe.input.PadTouch
 import app.orbe.input.ScreenGestures
 import app.orbe.input.ScreenOutput
 import app.orbe.net.OrbeClient
 import app.orbe.net.ViewSize
 
 /**
- * La imagen del PC. El vídeo va directo a su propia superficie, que es lo que menos gasta; ampliarla y moverla lo hace
+ * La imagen del PC, que también es el panel del ratón. El vídeo va directo a su propia superficie, que es lo que menos gasta; ampliarla y moverla lo hace
  * Android sin volver a pintar nada. Encima se dibuja solo el puntero.
  */
 @SuppressLint("ViewConstructor")
 class ScreenView(context: Context, private val client: OrbeClient, private val watcher: Watcher) : ViewGroup(context), ScreenOutput, SurfaceHolder.Callback {
-    var scrollSpeed = 1f
-    var natural = true
-    var vibrate = true
+    /** La imagen es el panel del ratón: el puntero se mueve deslizando desde cualquier sitio. */
+    val pad: PadTouch = object : PadTouch(this, client) {
+        override fun move(dx: Float, dy: Float) { fetch(touchX, touchY); super.move(dx, dy) }
+        override fun scroll(dx: Float, dy: Float) { fetch(touchX, touchY); super.scroll(dx, dy) }
+        override fun click(button: String) { fetch(touchX, touchY); super.click(button) }
+        override fun hold(button: String, down: Boolean) { if (down) fetch(touchX, touchY); super.hold(button, down) }
+
+        override val picture get() = true
+        override fun stretch(factor: Float, x: Float, y: Float, dx: Float, dy: Float) {
+            this@ScreenView.pan(dx, dy)
+            this@ScreenView.pinch(factor, x, y)
+        }
+    }
+    /** En vez de eso, tocar la imagen es tocar el PC en ese punto. */
+    var direct = false
+        set(value) {
+            if (field == value) return
+            field = value
+            pad.stop()
+            gestures.cancel()
+        }
+    /** Lo que se amplió la última vez, y cómo avisar de que cambió. */
+    var chosenZoom = 0f
+    var onZoom: (Float) -> Unit = {}
     /** El teclado está abierto. */
     var typing = false
         set(value) {
@@ -49,6 +71,9 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
     private var size: ViewSize? = null
     private var placedAt = 0L
     private var touching = false
+    private var fresh = true
+    private var restWidth = 0
+    private var stretched = false
 
     init {
         video.holder.addCallback(this)
@@ -66,7 +91,10 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
         this.size = size
         video.holder.setFixedSize(size.width, size.height)
         if (before == null || before.screen != size.screen || before.screenWidth != size.screenWidth || before.screenHeight != size.screenHeight)
+{
             viewport.picture(size.screenWidth, size.screenHeight)
+            fresh = true
+        }
         requestLayout()
         place()
     }
@@ -80,6 +108,7 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
     override fun onDetachedFromWindow() {
         watcher.onPointer = { _, _, _ -> }
         watcher.onCursor = {}
+        pad.stop()
         gestures.cancel()
         fling.stop()
         removeCallbacks(wake)
@@ -90,9 +119,20 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
         val width = MeasureSpec.getSize(widthSpec)
         val height = MeasureSpec.getSize(heightSpec)
         setMeasuredDimension(width, height)
-        viewport.view(width.toFloat(), height.toFloat())
         val (x, y) = pointer.spot()
+        val seen = viewport.sees(x, y)
+        viewport.view(width.toFloat(), height.toFloat())
+        if (seen && !viewport.sees(x, y)) viewport.look(x, y) // El teclado lo taparía.
         viewport.strip(typing, x, y)
+        // Al girar el teléfono o pasar a pantalla completa cambia el ancho, y se vuelve a elegir cuánto se amplía. El teclado solo cambia el alto.
+        if (!typing && width != restWidth) {
+            restWidth = width
+            fresh = true
+        }
+        if (fresh && !typing && size != null) {
+            fresh = false
+            viewport.start(chosenZoom, x, y)
+        }
         video.measure(exactly(viewport.fitWidth), exactly(viewport.fitHeight))
         pointer.measure(exactly(width.toFloat()), exactly(height.toFloat()))
     }
@@ -124,13 +164,24 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
 
     @SuppressLint("ClickableViewAccessibility") // Es una imagen que se maneja entera con el dedo; no hay una acción que anunciar.
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) onUse()
+        val handled = if (direct) touch(e) else pad.onTouchEvent(e)
+        if (stretched && (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL)) {
+            stretched = false
+            if (viewport.roomy && !typing) onZoom(viewport.zoom)
+        }
+        return handled
+    }
+
+    override fun onGenericMotionEvent(e: MotionEvent) = pad.onGenericMotionEvent(e) || super.onGenericMotionEvent(e)
+
+    private fun touch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (e.actionMasked == MotionEvent.ACTION_DOWN) {
                     parent?.requestDisallowInterceptTouchEvent(true)
                     fling.stop()
                     touching = true
-                    onUse()
                 }
                 gestures.down(finger(e, e.actionIndex), e.eventTime)
             }
@@ -156,6 +207,13 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
     }
 
     override val zoomed get() = viewport.zoomed
+
+    /** Si el puntero quedó fuera de lo que se ve al ampliar, viene al dedo: nada se hace nunca donde no se está mirando. */
+    private fun fetch(x: Float, y: Float) {
+        if (size == null || !pointer.lost()) return
+        point(x, y)
+        pointer.put(viewport.at(x * density, y * density))
+    }
 
     /** Lleva el puntero a donde está el dedo. */
     private fun point(x: Float, y: Float) {
@@ -193,7 +251,7 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
     override fun aim(x: Float, y: Float) = point(x, y)
 
     override fun scroll(dx: Float, dy: Float) {
-        val k = 3f * scrollSpeed * if (natural) 1 else -1
+        val k = 3f * pad.scrollSpeed * if (pad.natural) 1 else -1
         client.wheel(-dx * k, dy * k)
     }
 
@@ -204,11 +262,12 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
 
     override fun pinch(factor: Float, x: Float, y: Float) {
         viewport.pinch(factor, x * density, y * density)
+        stretched = true
         place()
     }
 
     private fun buzz(kind: Int) {
-        if (vibrate) performHapticFeedback(kind)
+        if (pad.vibrate) performHapticFeedback(kind)
     }
 
     /** Dibuja el puntero con la forma que tiene en el PC: así se mueve sin esperar al vídeo y se ve aunque la imagen esté muy reducida. */
@@ -227,13 +286,26 @@ class ScreenView(context: Context, private val client: OrbeClient, private val w
 
         fun at(visible: Boolean, x: Int, y: Int) {
             val moved = x != this.x || y != this.y
+            val (wasX, wasY) = spot()
             this.visible = visible
             this.x = x
             this.y = y
-            val size = size ?: return
-            // Con la imagen ampliada, la vista va detrás del puntero cuando se mueve con el panel; con un dedo encima, no.
-            if (visible && moved && !touching && viewport.follow(x.toFloat() / size.screenWidth, y.toFloat() / size.screenHeight)) place()
+            val (px, py) = spot()
+            // Con la imagen ampliada, la vista va con el puntero; no mientras el dedo señala el punto exacto.
+            if (size != null && visible && moved && !touching && viewport.follow(px, py, wasX, wasY)) place()
             invalidate()
+        }
+
+        fun put(spot: Pair<Float, Float>) {
+            val size = size ?: return
+            x = (spot.first * size.screenWidth).toInt()
+            y = (spot.second * size.screenHeight).toInt()
+            invalidate()
+        }
+
+        fun lost(): Boolean {
+            val (px, py) = spot()
+            return visible && !viewport.sees(px, py)
         }
 
         /** Dónde está, de 0 a 1. */

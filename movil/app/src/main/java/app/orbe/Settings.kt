@@ -14,6 +14,10 @@ data class Settings(
     val phoneVolume: Boolean = true,
     /** Cómo se ordenan las carpetas en Archivos (identificador de Order). */
     val fileOrder: String = "name",
+    /** En Ver la pantalla: el clic va a donde se toca, en vez de usar la imagen como panel del ratón. */
+    val tapClicks: Boolean = false,
+    /** Cuánto se amplió la imagen de la pantalla la última vez; 0, nunca. */
+    val viewZoom: Float = 0f,
     /** "es", "en" o vacío para seguir al teléfono. */
     val language: String = "",
 )
@@ -34,6 +38,7 @@ class SettingsStore(context: Context) {
             prefs.getBoolean("clickButtons", it.clickButtons), prefs.getBoolean("vibrate", it.vibrate), prefs.getBoolean("awake", it.awake),
             prefs.getBoolean("arrows", it.arrows), prefs.getStringSet("shortcuts", null)?.toSet() ?: it.shortcuts,
             prefs.getBoolean("phoneVolume", it.phoneVolume), prefs.getString("fileOrder", null) ?: it.fileOrder,
+            prefs.getBoolean("tapClicks", it.tapClicks), prefs.getFloat("viewZoom", it.viewZoom),
             prefs.getString("language", null) ?: it.language,
         )
     }
@@ -42,6 +47,6 @@ class SettingsStore(context: Context) {
         putFloat("pointerSpeed", s.speed).putFloat("scroll", s.scroll).putBoolean("natural", s.natural)
             .putBoolean("clickButtons", s.clickButtons).putBoolean("vibrate", s.vibrate).putBoolean("awake", s.awake).putString("language", s.language)
             .putBoolean("arrows", s.arrows).putStringSet("shortcuts", s.shortcuts).putBoolean("phoneVolume", s.phoneVolume)
-            .putString("fileOrder", s.fileOrder)
+            .putString("fileOrder", s.fileOrder).putBoolean("tapClicks", s.tapClicks).putFloat("viewZoom", s.viewZoom)
     }
 }

@@ -1,0 +1,3 @@
+* The picture of the PC screen is bigger and works as the touchpad: slide on it to move the pointer.
+* When zoomed in, the view follows the pointer, and your zoom is remembered.
+* If you'd rather click where you tap, turn it on in Settings.

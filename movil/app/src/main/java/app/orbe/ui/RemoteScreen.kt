@@ -53,6 +53,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.orbe.MainViewModel
 import app.orbe.R
+import app.orbe.Settings
+import app.orbe.input.PadTouch
 import app.orbe.input.TouchpadView
 import app.orbe.net.Pc
 
@@ -95,7 +97,7 @@ fun RemoteScreen(model: MainViewModel, pc: Pc, reconnecting: Boolean) {
                     Tab.Settings -> SettingsTab(model)
                 }
             }
-            if (!wide && !signIn && !alone) Row(Modifier.fillMaxWidth()) { Tabs(tab, latest != null, Modifier.weight(1f)) { tab = it } }
+            if (!wide && !signIn && !alone && !(screen && typing)) Row(Modifier.fillMaxWidth()) { Tabs(tab, latest != null, Modifier.weight(1f)) { tab = it } }
         }
     }
 }
@@ -216,15 +218,20 @@ internal fun Pad(
             factory = { TouchpadView(it, model.client) },
             modifier = Modifier.fillMaxSize().systemGestureExclusion().semantics { contentDescription = description },
             update = {
-                it.speed = settings.speed
-                it.scrollSpeed = settings.scroll
-                it.natural = settings.natural
-                it.vibrate = settings.vibrate
-                it.onTouching = { on ->
+                it.pad.set(settings)
+                it.pad.onTouching = { on ->
                     touching = on
                     if (on) onUse()
                 }
             },
         )
     }
+}
+
+/** Lo elegido en Ajustes, para cualquier panel. */
+internal fun PadTouch.set(settings: Settings) {
+    speed = settings.speed
+    scrollSpeed = settings.scroll
+    natural = settings.natural
+    vibrate = settings.vibrate
 }

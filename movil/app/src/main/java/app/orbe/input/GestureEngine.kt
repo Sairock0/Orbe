@@ -11,6 +11,9 @@ interface PadOutput {
     fun click(button: String)
     fun hold(button: String, down: Boolean)
     fun swipe(direction: Swipe)
+    /** Bajo los dedos hay una imagen: pellizcar la amplía aquí mismo, con [stretch], en vez de pedirle zoom al PC. */
+    val picture get() = false
+    fun stretch(factor: Float, x: Float, y: Float, dx: Float, dy: Float) = Unit
     /** El toque se convirtió en arrastre. */
     fun dragStarted()
 }
@@ -118,8 +121,12 @@ class GestureEngine(private val out: PadOutput) {
                 flingY += (dy / dt - flingY) * 0.4f
             }
             Mode.Zoom -> {
-                val steps = ((spread() - zoomSpread) / ZOOM_STEP).toInt()
-                if (steps != 0) {
+                val apart = spread()
+                val steps = ((apart - zoomSpread) / ZOOM_STEP).toInt()
+                if (out.picture) {
+                    if (zoomSpread > 1 && apart > 1) out.stretch(apart / zoomSpread, centerX(), centerY(), dx, dy)
+                    zoomSpread = apart
+                } else if (steps != 0) {
                     out.zoom(steps)
                     zoomSpread += steps * ZOOM_STEP
                 }
@@ -143,7 +150,7 @@ class GestureEngine(private val out: PadOutput) {
         if (pinch > 16 && pinch > shift * 1.5f) {
             mode = Mode.Zoom
             zoomSpread = spread()
-        } else if (shift > 5) {
+        } else if (shift > 5 && !(out.picture && pinch > shift * 1.5f)) { // Al ampliar una imagen es normal que un dedo se quede quieto.
             mode = Mode.Scroll
         }
     }

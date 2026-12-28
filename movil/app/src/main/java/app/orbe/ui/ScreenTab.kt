@@ -7,7 +7,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,8 +53,8 @@ import app.orbe.view.Sight
 import app.orbe.view.WatchState
 
 /**
- * Ver la pantalla del PC y tocar sobre ella. Se ve siempre el monitor donde está el puntero, así que se cambia con el mismo botón
- * de Pantallas de siempre. En vertical queda sitio debajo para el panel del ratón.
+ * Ver la pantalla del PC y manejarla: la propia imagen es el panel del ratón. Se ve siempre el monitor donde está el puntero, así
+ * que se cambia con el mismo botón de Pantallas de siempre.
  */
 @Composable
 fun ScreenTab(model: MainViewModel, pc: Pc, online: Boolean, wide: Boolean, full: Boolean, onFull: (Boolean) -> Unit, typing: Boolean, onTyping: (Boolean) -> Unit) {
@@ -92,28 +90,25 @@ fun ScreenTab(model: MainViewModel, pc: Pc, online: Boolean, wide: Boolean, full
     }
 
     // El orden de aquí dentro no cambia con el modo: si la imagen se moviera a otro sitio, el vídeo tendría que empezar de cero.
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val aspect = state.size?.let { it.screenWidth.toFloat() / it.screenHeight } ?: (16f / 9)
+    Box(Modifier.fillMaxSize()) {
         val side = !full && wide && !typing
-        val pad = !full && !wide && !typing
-        val pictureHeight = if (pad) (maxWidth / aspect).coerceAtMost(maxHeight * 0.55f) else null
         Row(Modifier.fillMaxSize(), Arrangement.spacedBy(if (side) 10.dp else 0.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
                 Box(
-                    (if (pictureHeight != null) Modifier.height(pictureHeight) else Modifier.weight(1f)).fillMaxWidth()
+                    Modifier.weight(1f).fillMaxWidth()
                         .then(if (full) Modifier else Modifier.clip(RoundedCornerShape(12.dp))).background(Color.Black).clipToBounds(),
                     Alignment.Center,
                 ) {
-                    Picture(model, state, typing)
+                    Picture(model, state, typing) { used = true }
                     Status(state, online)
+                    if (online && !used && !typing && state.sight == Sight.Showing) Hints(model, Modifier.align(Alignment.BottomCenter))
                     if (full && !typing) Column(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp), Arrangement.spacedBy(10.dp)) {
                         Buttons(Modifier.size(48.dp), Tone.Key.copy(alpha = 0.7f), PaddingValues(0.dp))
                     }
                 }
                 if (typing) TypingBar(model) { onTyping(false) }
-                if (pad) {
-                    Pad(model, hints = !used, onUse = { used = true }, Modifier.weight(1f), listOf(R.string.view_hint_tap, R.string.view_hint_hold, R.string.view_hint_pinch, R.string.view_hint_pad))
-                    Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.spacedBy(10.dp)) { Buttons(Modifier.weight(1f).fillMaxHeight(), Tone.Key, named = true) }
+                if (!full && !wide && !typing) Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.spacedBy(10.dp)) {
+                    Buttons(Modifier.weight(1f).fillMaxHeight(), Tone.Key, named = true)
                 }
             }
             if (side) Column(Modifier.width(56.dp).fillMaxHeight(), Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
@@ -125,20 +120,34 @@ fun ScreenTab(model: MainViewModel, pc: Pc, online: Boolean, wide: Boolean, full
 }
 
 @Composable
-private fun Picture(model: MainViewModel, state: WatchState, typing: Boolean) {
+private fun Picture(model: MainViewModel, state: WatchState, typing: Boolean, onUse: () -> Unit) {
     val settings by model.settings.collectAsStateWithLifecycle()
     val description = stringResource(R.string.view_description)
     AndroidView(
         factory = { ScreenView(it, model.client, model.watcher) },
         modifier = Modifier.fillMaxSize().systemGestureExclusion().semantics { contentDescription = description },
         update = {
-            it.scrollSpeed = settings.scroll
-            it.natural = settings.natural
-            it.vibrate = settings.vibrate
+            it.pad.set(settings)
+            it.direct = settings.tapClicks
+            it.chosenZoom = settings.viewZoom
+            it.onZoom = { zoom -> model.update { copy(viewZoom = zoom) } }
+            it.onUse = onUse
             it.typing = typing
             it.show(state.size)
         },
     )
+}
+
+/** Cómo se maneja, hasta que se toca por primera vez. */
+@Composable
+private fun Hints(model: MainViewModel, modifier: Modifier) {
+    val settings by model.settings.collectAsStateWithLifecycle()
+    val lines = if (settings.tapClicks) listOf(R.string.view_hint_tap, R.string.view_hint_hold, R.string.view_hint_pinch)
+    else listOf(R.string.view_hint_move, R.string.view_hint_two)
+    Column(
+        modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Tone.Back.copy(alpha = 0.85f)).padding(horizontal = 16.dp, vertical = 10.dp),
+        Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
+    ) { lines.forEach { Text(stringResource(it), color = Tone.Ink, fontSize = 14.sp, textAlign = TextAlign.Center) } }
 }
 
 /** Por qué no se ve nada todavía. */

@@ -1,0 +1,3 @@
+* La imagen de la pantalla del PC es más grande y sirve de panel del ratón: desliza sobre ella para mover el puntero.
+* Al ampliarla, la vista sigue al puntero y se recuerda lo que ampliaste.
+* Si prefieres que el clic vaya a donde tocas, actívalo en Ajustes.
